@@ -2,7 +2,9 @@ import { kunciPublikPush } from "@kopkar/backend/src/anggota/push.ts"
 import { AppBar } from "@/components/AppBar"
 import { Navigasi } from "@/components/Navigasi"
 import { NotifikasiOtomatis } from "@/components/NotifikasiOtomatis"
+import { PenjagaSesi } from "@/components/PenjagaSesi"
 import { SinyalAktif } from "@/components/SinyalAktif"
+import { COOKIE_BARU_MASUK } from "@/lib/sesi"
 import { wajibMasuk } from "@/lib/anggota"
 import { infoFoto } from "@/lib/foto"
 import { statusAppBar } from "@/lib/status-appbar"
@@ -19,6 +21,7 @@ export default async function AplikasiLayout({ children }: Readonly<{ children: 
             </div>
             <Navigasi />
             <SinyalAktif />
+            <PenjagaSesi cookieBaruMasuk={COOKIE_BARU_MASUK} />
             {a.anggotaId !== null && <NotifikasiOtomatis kunciPublik={kunciPublikPush()} />}
         </>
     )

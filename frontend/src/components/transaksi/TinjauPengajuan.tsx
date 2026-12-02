@@ -112,7 +112,7 @@ export function TinjauPengajuan({ p, onTutup, onPutuskan, sibuk }: {
     useEffect(() => { setGaji(data?.ok && data.pengajuan.rp_gaji_pokok ? String(data.pengajuan.rp_gaji_pokok) : "") }, [data])
     const t = data?.ok ? data : null
     const i = t?.pengajuan
-    const lebihPlafon = t ? pesanPlafon(t.pengajuan.rp_pinjaman_pokok, t.batas, "anggota") : null
+    const lebihPlafon = t ? pesanPlafon(t.pengajuan.rp_pinjaman_pokok, t.batas, "anggota", t.pengajuan.min_plafond) : null
     const wa = nomorWa(i?.hp)
 
     /** Dokumen cetak berkop (A4); dari jendela cetak bisa disimpan sebagai PDF untuk dikirim ke anggota. */

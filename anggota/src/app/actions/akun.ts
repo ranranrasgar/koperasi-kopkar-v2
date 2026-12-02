@@ -13,7 +13,7 @@ import { pool } from "@/lib/db"
 import { alamatAplikasi, kirimEmail, kirimSekarang } from "@/lib/email"
 import { COOKIE_DAFTAR_DITERIMA, COOKIE_GOOGLE_DAFTAR, simpanFotoGoogle } from "@/lib/google"
 import { beritahuPendaftaranBaru } from "@/lib/pendaftaran"
-import { bacaToken, bacaTokenReset, buatSesi, buatToken, buatTokenReset, buatTokenVerifikasi, COOKIE_SESI, LAMA_SESI_DETIK, sidikPassword } from "@/lib/sesi"
+import { bacaToken, bacaTokenReset, buatSesi, buatToken, buatTokenReset, buatTokenVerifikasi, COOKIE_BARU_MASUK, COOKIE_SESI, OPSI_COOKIE_BARU_MASUK, OPSI_COOKIE_SESI, sidikPassword } from "@/lib/sesi"
 import { kirimKodeVerifikasi } from "@kopkar/backend/src/anggota/verifikasi-email.ts"
 import { withTx } from "@kopkar/backend/src/db.ts"
 
@@ -32,9 +32,9 @@ async function ip() {
 }
 
 async function pasangSesi(userId: number, passwordHash: string) {
-    (await cookies()).set(COOKIE_SESI, buatSesi({ u: userId, pv: sidikPassword(passwordHash) }), {
-        httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: LAMA_SESI_DETIK,
-    })
+    const jar = await cookies()
+    jar.set(COOKIE_SESI, buatSesi({ u: userId, pv: sidikPassword(passwordHash) }), OPSI_COOKIE_SESI)
+    jar.set(COOKIE_BARU_MASUK, "1", OPSI_COOKIE_BARU_MASUK)
 }
 
 export async function daftarAction(_: Hasil, f: FormData): Promise<Hasil> {

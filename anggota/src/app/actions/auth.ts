@@ -6,7 +6,7 @@ import { catatAktivitas, catatLoginGagal, hapusAktif } from "@kopkar/backend/src
 import { masukAnggota } from "@kopkar/backend/src/anggota/akun.ts"
 import { anggotaSesi } from "@/lib/anggota"
 import { pool } from "@/lib/db"
-import { buatSesi, buatTokenVerifikasi, COOKIE_SESI, LAMA_SESI_DETIK, sidikPassword } from "@/lib/sesi"
+import { buatSesi, buatTokenVerifikasi, COOKIE_BARU_MASUK, COOKIE_SESI, OPSI_COOKIE_BARU_MASUK, OPSI_COOKIE_SESI, sidikPassword } from "@/lib/sesi"
 import { statusEmail } from "@kopkar/backend/src/anggota/verifikasi-email.ts"
 
 export type HasilAuth = { error: string; username?: string; verifikasi?: string } | null
@@ -48,9 +48,9 @@ export async function masukAction(_: HasilAuth, f: FormData): Promise<HasilAuth>
 
     const { akun } = hasil
     await catatAktivitas(pool, { kanal: "pwa", penggunaId: Number(akun.user_id), nama: akun.nama?.trim() || akun.username, aksi: "login" })
-    ;(await cookies()).set(COOKIE_SESI, buatSesi({ u: Number(akun.user_id), pv: sidikPassword(akun.password_hash!) }), {
-        httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: LAMA_SESI_DETIK,
-    })
+    const jar = await cookies()
+    jar.set(COOKIE_SESI, buatSesi({ u: Number(akun.user_id), pv: sidikPassword(akun.password_hash!) }), OPSI_COOKIE_SESI)
+    jar.set(COOKIE_BARU_MASUK, "1", OPSI_COOKIE_BARU_MASUK)
     // Password sementara dari pengurus wajib diganti dulu; seperti aplikasi lama, akun tanpa email (kurang dari 5 karakter) wajib mengisi email.
     redirect(akun.wajib_ganti_password ? "/ganti-password" : (akun.email ?? "").trim().length < 5 ? "/lengkapi-email" : "/beranda")
 }
@@ -61,6 +61,23 @@ export async function keluarAction() {
         await hapusAktif(pool, "pwa", a.userId)
         await catatAktivitas(pool, { kanal: "pwa", penggunaId: a.userId, nama: a.nama, aksi: "logout" })
     }
-    ;(await cookies()).delete(COOKIE_SESI)
+    const jar = await cookies()
+    jar.delete(COOKIE_SESI)
+    jar.delete(COOKIE_BARU_MASUK)
     redirect("/masuk")
+}
+
+export async function keluarOtomatisAction(alasan: "idle" | "buka-ulang") {
+    const a = await anggotaSesi()
+    if (a) {
+        await hapusAktif(pool, "pwa", a.userId)
+        await catatAktivitas(pool, {
+            kanal: "pwa", penggunaId: a.userId, nama: a.nama, aksi: "logout",
+            ket: alasan === "idle" ? "Auto-logout idle 10 menit" : "Buka ulang aplikasi",
+        })
+    }
+    const jar = await cookies()
+    jar.delete(COOKIE_SESI)
+    jar.delete(COOKIE_BARU_MASUK)
+    redirect(`/masuk?galat=${alasan}`)
 }

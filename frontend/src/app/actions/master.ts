@@ -237,18 +237,22 @@ export async function simpanJenisPinjamanAction(_: HasilSimpan, f: FormData): Pr
         const adm = cek("pakai_adm"), provisi = cek("pakai_provisi"), denda = cek("pakai_denda")
         const persen = (n: string, label: string, aktif: boolean) => (aktif ? angka(f, n, label, { min: 0, maks: 100 }) : "0")
         const maksPlafond = angka(f, "maks_plafond", "Maksimal plafond", { min: 0, maks: 1_000_000_000_000 })
+        const minPlafond = angka(f, "min_plafond", "Minimal plafond", { min: 0, maks: 1_000_000_000_000 })
+        if (Number(maksPlafond) > 0 && Number(minPlafond) > Number(maksPlafond)) {
+            throw new Salah("Minimal plafond tidak boleh lebih besar dari Maksimal plafond")
+        }
         const v = [teks(f, "nama_kredit", "Nama kredit", true, 50), grup, jenis, bungaPer,
             angka(f, "bunga_kredit", "Jasa pinjaman (%)", { min: 0, maks: 100 }), persen("persen_adm", "Biaya adm (%)", adm), persen("persen_provisi", "Biaya provisi (%)", provisi),
             angka(f, "mak_cicilan", "Maks. lama cicilan", { min: 0, bulat: true }), angka(f, "jatuh_tempo", "Tgl. jatuh tempo", { min: 1, maks: 31, bulat: true }),
             cek("hide"), k.id, k.pr_id, j.id, j.pr_id, a.id, a.pr_id, p.id, p.pr_id,
             adm ? 1 : 0, denda ? 1 : 0, persen("persen_denda", "Denda (%)", denda), cek("pakai_um") ? 1 : 0, cek("kunci_jika_melebihi_grade") ? 1 : 0,
-            cek("kunci_hanya_untuk_staff") ? 1 : 0, cek("kunci_jika_sisa") ? 1 : 0, cek("hitung_shu") ? 1 : 0, maksPlafond]
+            cek("kunci_hanya_untuk_staff") ? 1 : 0, cek("kunci_jika_sisa") ? 1 : 0, cek("hitung_shu") ? 1 : 0, maksPlafond, minPlafond]
         if (id) {
             const { rows: r } = await db.query(`UPDATE jenis_kredit SET nama_kredit=$1, group_pinjaman=$2, jenis_pinjaman=$3, bunga_per=$4, bunga_kredit=$5,
                 persen_adm=$6, persen_provisi=$7, mak_cicilan=$8, jatuh_tempo=$9, hide=$10, coa_kredit_id=$11, coa_kredit=$12, coa_jasa_id=$13,
                 coa_jasa=$14, coa_adm_id=$15, coa_adm=$16, coa_provisi_id=$17, coa_provisi=$18, pakai_adm=$19, pakai_denda=$20, persen_denda=$21,
-                pakai_um=$22, kunci_jika_melebihi_grade=$23, kunci_hanya_untuk_staff=$24, kunci_jika_sisa=$25, hitung_shu=$26, maks_plafond=$27
-                WHERE id=$28 RETURNING kode_kredit`, [...v, id])
+                pakai_um=$22, kunci_jika_melebihi_grade=$23, kunci_hanya_untuk_staff=$24, kunci_jika_sisa=$25, hitung_shu=$26, maks_plafond=$27, min_plafond=$28
+                WHERE id=$29 RETURNING kode_kredit`, [...v, id])
             if (r.length === 0) throw new Salah("Jenis pinjaman tidak ada")
             return "Jenis pinjaman disimpan"
         }
@@ -258,8 +262,8 @@ export async function simpanJenisPinjamanAction(_: HasilSimpan, f: FormData): Pr
         if (ada) throw new Salah(`Kode ${kode} sudah dipakai`)
         await db.query(`INSERT INTO jenis_kredit (nama_kredit, group_pinjaman, jenis_pinjaman, bunga_per, bunga_kredit, persen_adm, persen_provisi,
             mak_cicilan, jatuh_tempo, hide, coa_kredit_id, coa_kredit, coa_jasa_id, coa_jasa, coa_adm_id, coa_adm, coa_provisi_id, coa_provisi,
-            pakai_adm, pakai_denda, persen_denda, pakai_um, kunci_jika_melebihi_grade, kunci_hanya_untuk_staff, kunci_jika_sisa, hitung_shu, maks_plafond,
-            kode_kredit, type_angsuran) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,'BULANAN')`, [...v, kode])
+            pakai_adm, pakai_denda, persen_denda, pakai_um, kunci_jika_melebihi_grade, kunci_hanya_untuk_staff, kunci_jika_sisa, hitung_shu, maks_plafond, min_plafond,
+            kode_kredit, type_angsuran) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,'BULANAN')`, [...v, kode])
         return `Jenis pinjaman ${kode} ditambahkan`
     })
 }

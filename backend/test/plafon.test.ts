@@ -23,6 +23,9 @@ test('batas plafon: grade diutamakan, maksimal sebagai cadangan, tanpa batas', (
     assert.equal(pesanPlafon(3_000_000, { batas: 3_000_000, sumber: 'grade' }), null);
     assert.match(pesanPlafon(3_000_001, { batas: 3_000_000, sumber: 'grade' }) ?? '', /grade \(plafon\) Anda, maksimal Rp 3\.000\.000/);
     assert.match(pesanPlafon(3_000_001, { batas: 3_000_000, sumber: 'maksimal' }) ?? '', /maksimal plafond Rp 3\.000\.000/);
+    assert.match(pesanPlafon(499_999, null, 'Anda', 500_000) ?? '', /minimal Rp 500\.000/);
+    assert.equal(pesanPlafon(500_000, null, 'Anda', 500_000), null);
+    assert.match(pesanPlafon(500_000, { batas: 0, sumber: 'grade' }, 'Anda', 1_000_000) ?? '', /Nominal grade \(plafon\) Anda belum diisi/);
 });
 
 test('pencairan admin dan pengajuan PWA menolak pinjaman di atas plafon, grade diutamakan atas maksimal', async () => {

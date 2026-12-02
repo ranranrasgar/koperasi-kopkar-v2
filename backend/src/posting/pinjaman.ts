@@ -29,14 +29,14 @@ const mmyy = (d: string) => d.slice(5, 7) + d.slice(2, 4);
 
 interface JenisKredit {
     id: string; nama_kredit: string; bunga_kredit: string; bunga_per: string; jatuh_tempo: number; mak_cicilan: number;
-    persen_adm: string; persen_provisi: string; kunci_grade: boolean; maks_plafond: string; group_pinjaman: string;
+    persen_adm: string; persen_provisi: string; kunci_grade: boolean; maks_plafond: string; min_plafond: string; group_pinjaman: string;
     akun_kredit: string; akun_jasa: string; akun_adm: string; akun_provisi: string;
 }
 
 async function jenisKredit(db: Db, by: { kode?: string; id?: string }): Promise<JenisKredit> {
     const r = await db.query<JenisKredit>(
         `SELECT jk.id, jk.nama_kredit, jk.bunga_kredit, jk.bunga_per, jk.jatuh_tempo, jk.mak_cicilan, jk.persen_adm, jk.persen_provisi,
-                jk.kunci_jika_melebihi_grade = 1 AS kunci_grade, COALESCE(jk.maks_plafond, 0)::text AS maks_plafond, jk.group_pinjaman,
+                jk.kunci_jika_melebihi_grade = 1 AS kunci_grade, COALESCE(jk.maks_plafond, 0)::text AS maks_plafond, COALESCE(jk.min_plafond, 0)::text AS min_plafond, jk.group_pinjaman,
                 p1.kode_perkiraan akun_kredit, p2.kode_perkiraan akun_jasa, p3.kode_perkiraan akun_adm, p4.kode_perkiraan akun_provisi
            FROM jenis_kredit jk
            LEFT JOIN perkiraan p1 ON p1.id = jk.coa_kredit_id LEFT JOIN perkiraan p2 ON p2.id = jk.coa_jasa_id
@@ -57,7 +57,7 @@ export async function cairkanPinjaman(db: Db, i: PencairanInput): Promise<Pencai
     if (!kas.rows[0]) throw new Error(`Akun kas ${i.kasPerkiraanId} tidak ada`);
     const pokok = toUnits(i.pokok);
     if (pokok <= 0n) throw new Error('Pokok harus lebih dari nol');
-    const salahPlafon = pesanPlafon(Number(fromUnits(pokok)), batasPlafon({ kunciGrade: jk.kunci_grade, maksPlafond: jk.maks_plafond }, a.rows[0].rp_grade), 'anggota');
+    const salahPlafon = pesanPlafon(Number(fromUnits(pokok)), batasPlafon({ kunciGrade: jk.kunci_grade, maksPlafond: jk.maks_plafond }, a.rows[0].rp_grade), 'anggota', jk.min_plafond);
     if (salahPlafon) throw new Error(salahPlafon);
 
     const perAngsuran = jk.bunga_per.toUpperCase() === 'PER ANGSURAN';

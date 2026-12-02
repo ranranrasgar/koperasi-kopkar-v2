@@ -12,6 +12,8 @@ export const metadata: Metadata = { title: "Masuk" }
 const GALAT: Record<string, string> = {
     google: "Masuk dengan Google gagal atau dibatalkan. Coba lagi.",
     nonaktif: "Akun Anda tidak aktif. Hubungi pengurus koperasi.",
+    idle: "Sesi berakhir karena tidak ada aktivitas selama 10 menit. Silakan masuk kembali.",
+    "buka-ulang": "Untuk keamanan dan privasi, silakan masuk kembali setiap kali aplikasi dibuka.",
 }
 
 export default async function MasukPage({ searchParams }: { searchParams: Promise<{ galat?: string }> }) {

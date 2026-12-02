@@ -10,7 +10,7 @@ export default async function JenisPinjamanPage() {
     const [baris, akun, grade] = await Promise.all([
         query<JenisPinjaman>(`SELECT jk.id, jk.kode_kredit, jk.nama_kredit, jk.group_pinjaman, jk.jenis_pinjaman, jk.bunga_kredit, jk.bunga_per, jk.persen_adm,
                 jk.persen_provisi, jk.persen_denda, jk.mak_cicilan, jk.jatuh_tempo, jk.hide, jk.pakai_adm, jk.pakai_denda, jk.pakai_um, jk.kunci_jika_melebihi_grade,
-                jk.kunci_hanya_untuk_staff, jk.kunci_jika_sisa, jk.hitung_shu, jk.maks_plafond,
+                jk.kunci_hanya_untuk_staff, jk.kunci_jika_sisa, jk.hitung_shu, jk.maks_plafond, COALESCE(jk.min_plafond, 0) AS min_plafond,
                 p1.kode_perkiraan AS coa_kredit, p2.kode_perkiraan AS coa_jasa, p3.kode_perkiraan AS coa_adm, p4.kode_perkiraan AS coa_provisi
             FROM jenis_kredit jk
             LEFT JOIN perkiraan p1 ON p1.id = jk.coa_kredit_id LEFT JOIN perkiraan p2 ON p2.id = jk.coa_jasa_id

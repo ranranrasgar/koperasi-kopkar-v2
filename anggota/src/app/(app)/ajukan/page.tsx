@@ -34,6 +34,7 @@ export default async function AjukanPage() {
                         produk={jenis.map((j) => ({ kode: j.kode, nama: j.nama, persenBunga: j.persenBunga, perAngsuran: j.perAngsuran,
                             maksCicilan: j.maksCicilan, persenAdm: j.persenAdm, persenProvisi: j.persenProvisi,
                             kunciSisa: j.kunciSisa, belumLunas: j.kunciSisa && belumLunas.has(j.id),
+                            minPlafond: Number(j.minPlafond) || 0,
                             batas: batasPlafon(j, data?.rp_grade ?? 0)?.batas ?? null, sumberBatas: batasPlafon(j, data?.rp_grade ?? 0)?.sumber ?? null }))} />}
 
                 <h2 className="mb-1 mt-9 text-[0.9375rem] font-semibold">Pengajuan saya</h2>

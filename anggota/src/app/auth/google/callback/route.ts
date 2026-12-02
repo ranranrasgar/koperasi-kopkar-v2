@@ -6,7 +6,7 @@ import { cariAkun, cariAkunGoogle } from "@kopkar/backend/src/anggota/akun.ts"
 import { cobaLagi } from "@/lib/batas"
 import { pool } from "@/lib/db"
 import { alamatBalik, COOKIE_GOOGLE_DAFTAR, COOKIE_GOOGLE_OAUTH, tukarKode } from "@/lib/google"
-import { bacaToken, buatSesi, buatToken, COOKIE_SESI, LAMA_SESI_DETIK, sidikPassword } from "@/lib/sesi"
+import { bacaToken, buatSesi, buatToken, COOKIE_BARU_MASUK, COOKIE_SESI, OPSI_COOKIE_BARU_MASUK, OPSI_COOKIE_SESI, sidikPassword } from "@/lib/sesi"
 
 export const dynamic = "force-dynamic"
 
@@ -33,7 +33,8 @@ export async function GET(req: NextRequest) {
         const a = await cariAkun(pool, { id: userId })
         if (a?.menunggu_admin && !a.akun_aktif) redirect("/daftar/diterima")
         if (!a || !a.akun_aktif || !a.password_hash || (a.anggota_id && !a.anggota_aktif)) redirect("/masuk?galat=nonaktif")
-        jar.set(COOKIE_SESI, buatSesi({ u: userId, pv: sidikPassword(a.password_hash) }), kue(LAMA_SESI_DETIK))
+        jar.set(COOKIE_SESI, buatSesi({ u: userId, pv: sidikPassword(a.password_hash) }), OPSI_COOKIE_SESI)
+        jar.set(COOKIE_BARU_MASUK, "1", OPSI_COOKIE_BARU_MASUK)
         await catatAktivitas(pool, { kanal: "pwa", penggunaId: userId, nama: a.nama?.trim() || a.username, aksi: "login", ket: "Lewat Google" })
         redirect("/beranda")
     }

@@ -18,7 +18,7 @@ import { AnggotaPicker, Field, FormCard, HasilTransaksi, JadwalTable, KasSelect,
 export interface JenisKreditOpsi {
     kode_kredit: string; nama_kredit: string; group_pinjaman: string; bunga_kredit: number; bunga_per: string
     mak_cicilan: number; persen_adm: number; persen_provisi: number; jatuh_tempo: number; hide: boolean
-    kunci_staff: boolean; kunci_sisa: boolean; kunci_grade: boolean; maks_plafond: number
+    kunci_staff: boolean; kunci_sisa: boolean; kunci_grade: boolean; maks_plafond: number; min_plafond: number
 }
 
 type Pratinjau = Awaited<ReturnType<typeof pratinjauPinjamanAction>>
@@ -81,7 +81,7 @@ export function PinjamanForm({ jenis, akunKas, hariIni, awal, bolehUbahBunga = f
         setKodeKredit(boleh[0]?.kode_kredit ?? "")
     }, [riwayat, kelompok, kodeKredit, awal])
     const batas = jk && riwayat ? batasPlafon({ kunciGrade: jk.kunci_grade, maksPlafond: jk.maks_plafond }, riwayat.anggota.rp_grade) : null
-    const pesanBatas = batas && Number(pokok) > 0 ? pesanPlafon(Number(pokok), batas, "anggota") : null
+    const pesanBatas = jk && Number(pokok) > 0 ? pesanPlafon(Number(pokok), batas, "anggota", jk.min_plafond) : null
     // Jenis yang terpilih (mis. dari pengajuan) tetapi tidak tersedia untuk anggota ini: pilihan nonaktif tidak ikut terkirim, jadi dicegah dengan alasannya.
     const terkunci = kelompok.tidak.find((x) => x.j.kode_kredit === kodeKredit)
     const pesanKunci = terkunci ? `${terkunci.j.kode_kredit} ${terkunci.j.nama_kredit} tidak bisa dicairkan untuk anggota ini: ${terkunci.alasan}. ${terkunci.alasan.startsWith("masih ada") ? "Selesaikan dulu pinjaman itu atau pilih jenis kredit lain." : "Pilih jenis kredit lain."}` : null

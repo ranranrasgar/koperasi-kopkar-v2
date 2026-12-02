@@ -10,7 +10,7 @@ export interface Produk {
     kode: string; nama: string; persenBunga: string; perAngsuran: boolean; maksCicilan: number
     persenAdm: string; persenProvisi: string
     /** Batas plafond untuk anggota ini pada jenis ini (rupiah) dan asalnya; null = tidak dibatasi. Grade diutamakan atas Maksimal Plafond. */
-    batas: number | null; sumberBatas: "grade" | "maksimal" | null
+    batas: number | null; sumberBatas: "grade" | "maksimal" | null; minPlafond: number
     /** Jenis memakai "Kunci jika belum lunas", dan apakah anggota ini masih punya pinjaman jenis itu yang belum lunas (dicek ulang di server). */
     kunciSisa: boolean; belumLunas: boolean
 }
@@ -46,21 +46,25 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
     const besar = Number(besarTeks.replace(/\D/g, "") || "0")
     const est = useMemo(() => (p ? estimasiAngsuran(p, besar, lama) : null), [p, besar, lama])
     const batas = p?.batas ?? null
+    const minPlafond = p?.minPlafond ?? 0
     const lewatGrade = batas !== null && besar > batas
+    const kurangMin = minPlafond > 0 && besar > 0 && besar < minPlafond
     const sudahMenunggu = !!p && namaMenunggu.includes(p.nama)
     const tglSah = tgl >= hariIni && tgl <= batasTanggal
     const lamaSah = !!p && lama >= 1 && lama <= p.maksCicilan
-    const bisaPeriksa = !!p && besar > 0 && lamaSah && !lewatGrade && tglSah && !sudahMenunggu && !p.belumLunas
+    const bisaPeriksa = !!p && besar > 0 && lamaSah && !lewatGrade && !kurangMin && tglSah && !sudahMenunggu && !p.belumLunas
 
     // Daftar kelayakan: hanya aturan yang benar-benar dicek sistem (null = belum bisa dinilai).
     const syarat: { ok: boolean | null; judul: string; ket: string }[] = [
         { ok: true, judul: "Jenis pinjaman sesuai status keanggotaan", ket: "Hanya jenis yang boleh Anda ajukan yang ditampilkan." },
         {
-            ok: batas === null ? true : besar === 0 ? null : !lewatGrade,
-            judul: batas !== null ? "Besar pinjaman dalam plafon" : "Tidak dibatasi plafon",
-            ket: batas === null ? "Jenis ini tidak memakai batas plafon."
-                : batas === 0 ? "Nominal grade Anda belum diisi; hubungi pengurus."
-                : `Maksimal ${rupiah(batas)} ${p?.sumberBatas === "grade" ? "sesuai grade Anda" : "untuk jenis ini"}.`,
+            ok: batas === null && minPlafond === 0 ? true : besar === 0 ? null : !lewatGrade && !kurangMin,
+            judul: batas !== null || minPlafond > 0 ? "Besar pinjaman dalam plafon" : "Tidak dibatasi plafon",
+            ket: batas === 0 ? "Nominal grade Anda belum diisi; hubungi pengurus."
+                : [
+                    minPlafond > 0 ? `Minimal ${rupiah(minPlafond)}` : "",
+                    batas !== null ? `Maksimal ${rupiah(batas)} ${p?.sumberBatas === "grade" ? "sesuai grade Anda" : "untuk jenis ini"}` : "",
+                ].filter(Boolean).join(" · ") || "Jenis ini tidak memakai batas plafon.",
         },
         { ok: lamaSah, judul: "Lama pinjaman dalam batas", ket: `Maksimal ${p?.maksCicilan ?? "-"} bulan untuk jenis ini.` },
         { ok: tglSah, judul: "Tanggal realisasi sah", ket: "Mulai hari ini sampai paling lambat satu tahun ke depan." },
@@ -121,11 +125,14 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
                         {batas !== null ? (
                             <>
                                 <p className="angka mt-2 text-[1.75rem] font-bold leading-tight tracking-tight"><span className="text-base font-medium opacity-80">Maks. </span>{rupiah(batas)}</p>
-                                <p className="mt-1.5 text-sm leading-relaxed opacity-80">{p?.sumberBatas === "grade" ? "Sesuai grade Anda untuk jenis pinjaman ini." : "Batas maksimal plafond untuk jenis pinjaman ini."}</p>
+                                <p className="mt-1.5 text-sm leading-relaxed opacity-80">
+                                    {minPlafond > 0 ? `Min. ${rupiah(minPlafond)} · ` : ""}
+                                    {p?.sumberBatas === "grade" ? "Sesuai grade Anda untuk jenis pinjaman ini." : "Batas maksimal plafond untuk jenis pinjaman ini."}
+                                </p>
                             </>
                         ) : (
                             <>
-                                <p className="mt-2 text-xl font-bold leading-tight">Tanpa batas plafon</p>
+                                <p className="mt-2 text-xl font-bold leading-tight">{minPlafond > 0 ? `Min. ${rupiah(minPlafond)}` : "Tanpa batas plafon"}</p>
                                 <p className="mt-1.5 text-sm leading-relaxed opacity-80">Maksimal lama pinjaman {p?.maksCicilan ?? "-"} bulan untuk jenis ini.</p>
                             </>
                         )}
@@ -156,7 +163,7 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
                         <div className="relative">
                             <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-lg text-redup">Rp</span>
                             <input id="besar" inputMode="numeric" autoComplete="off" placeholder="0"
-                                className={`${kolom} angka h-16 bg-utama-lembut pl-12 text-right text-[1.75rem] font-bold ${lewatGrade ? "border-keluar" : ""}`}
+                                className={`${kolom} angka h-16 bg-utama-lembut pl-12 text-right text-[1.75rem] font-bold ${lewatGrade || kurangMin ? "border-keluar" : ""}`}
                                 value={besarTeks}
                                 onChange={(e) => {
                                     const n = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10)
@@ -164,7 +171,7 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
                                 }} />
                         </div>
                         <div className="flex flex-wrap gap-2">
-                            {NOMINAL_CEPAT.filter((n) => n <= maksGeser).map((n) => (
+                            {NOMINAL_CEPAT.filter((n) => n >= minPlafond && n <= maksGeser).map((n) => (
                                 <button key={n} type="button" onClick={() => isiBesar(n)}
                                     className={`h-10 rounded-xl border px-3.5 text-sm font-semibold transition-colors ${besar === n ? "border-utama bg-utama text-pada-utama" : "border-garis bg-permukaan"}`}>
                                     {n / 1_000_000} Juta
@@ -172,6 +179,7 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
                             ))}
                         </div>
                         {batas !== null && lewatGrade && <p className="text-xs font-medium text-keluar">Melebihi plafon {p?.sumberBatas === "grade" ? "Anda" : "jenis ini"}: {rupiah(batas)}</p>}
+                        {kurangMin && <p className="text-xs font-medium text-keluar">Pinjaman jenis ini minimal {rupiah(minPlafond)}</p>}
                     </section>
 
                     <section className="space-y-3">

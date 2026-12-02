@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS pengaturan_web (
 -- Maksimal plafond pinjaman per jenis kredit (rupiah; 0 = tidak dibatasi). Bila "Kunci jika melebihi grade" aktif dan anggota punya nominal grade,
 -- grade yang diutamakan; maksimal ini berlaku untuk jenis tanpa kunci grade, atau anggota yang nominal gradenya belum diisi.
 ALTER TABLE jenis_kredit ADD COLUMN IF NOT EXISTS maks_plafond numeric(18,2) NOT NULL DEFAULT 0;
+ALTER TABLE jenis_kredit ADD COLUMN IF NOT EXISTS min_plafond numeric(18,2) NOT NULL DEFAULT 0;
 
 -- Keterangan bukti jurnal apa adanya. Kolom deskripsi berisi keterangan per baris, jadi keterangan buktinya tidak bisa dibaca lagi bila
 -- semua baris punya keterangan sendiri (form Jurnal Umum mengisinya dengan nama akun). Kosong untuk jurnal lama.

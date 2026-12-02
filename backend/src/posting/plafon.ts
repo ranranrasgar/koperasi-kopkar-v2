@@ -23,12 +23,19 @@ export function batasPlafon(j: { kunciGrade: boolean; maksPlafond: number | stri
 
 const rp = (n: number) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
 
-/** Pesan galat bila `besar` melebihi batas; null bila boleh. */
-export function pesanPlafon(besar: number, b: BatasPlafon | null, subjek: 'Anda' | 'anggota' = 'Anda'): string | null {
-    if (!b || besar <= b.batas) return null;
-    if (b.batas === 0) return subjek === 'Anda'
+/** Pesan galat bila `besar` kurang dari minimal plafond atau melebihi batas; null bila boleh. */
+export function pesanPlafon(
+    besar: number,
+    b: BatasPlafon | null,
+    subjek: 'Anda' | 'anggota' = 'Anda',
+    minPlafond?: number | string | null,
+): string | null {
+    if (b && b.batas === 0) return subjek === 'Anda'
         ? 'Nominal grade (plafon) Anda belum diisi, jadi pinjaman jenis ini belum bisa diajukan. Hubungi pengurus koperasi.'
         : 'Nominal grade (plafon) anggota belum diisi; isi grade anggota dulu atau atur Maksimal Plafond jenis kredit ini.';
+    const min = Number(minPlafond ?? 0) || 0;
+    if (min > 0 && besar < min) return `Pinjaman jenis ini minimal ${rp(min)}.`;
+    if (!b || besar <= b.batas) return null;
     return b.sumber === 'grade'
         ? `Pinjaman ini tidak boleh melebihi grade (plafon) ${subjek}, maksimal ${rp(b.batas)}.`
         : `Pinjaman jenis ini tidak boleh melebihi maksimal plafond ${rp(b.batas)}.`;

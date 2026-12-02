@@ -16,6 +16,20 @@
 
 ## Riwayat Perubahan (terbaru di atas)
 
+### 3 Des 2026 - Aturan Minimal Plafond Jenis Pinjaman & Auto-Logout / Login Ulang Aplikasi Anggota (PWA)
+- **Apa & Mengapa:**
+  1. **Minimal Plafond (`jenis_kredit.min_plafond`):** Menambahkan batas minimal pengajuan/pencairan pinjaman per jenis kredit (0 = tidak dibatasi) di seluruh jalur: database (`database/postgres/pengaturan-web.sql`), validasi inti (`backend/src/posting/plafon.ts`, `pinjaman.ts`, `kpr.ts`, `anggota/pengajuan.ts`), pengaturan Admin (`DaftarJenisPinjaman.tsx`, `actions/master.ts`, `PinjamanForm.tsx`, `TinjauPengajuan.tsx`), dan aplikasi anggota (`anggota/src/app/(app)/ajukan/`).
+  2. **Keamanan & Privasi Login Aplikasi Anggota (PWA):** Mengubah cookie sesi anggota menjadi *session cookie* (tanpa `maxAge`, hilang saat aplikasi/browser ditutup) + menambahkan guard `PenjagaSesi.tsx` (`sessionStorage` + handshake cookie `kopkar_baru_masuk` 60 dtk) agar setiap aplikasi dibuka ulang wajib login kembali, serta **auto-logout otomatis setelah 10 menit idle** (termasuk saat HP bangun dari sleep). Admin web tidak diubah.
+- **File Utama yang Tersentuh:**
+  - `database/postgres/pengaturan-web.sql`
+  - `backend/src/posting/plafon.ts`, `pinjaman.ts`, `kpr.ts`, `backend/src/anggota/pengajuan.ts`, `backend/test/plafon.test.ts`
+  - `frontend/src/app/actions/master.ts`, `frontend/src/app/dashboard/settings/jenis-pinjaman/page.tsx`, `frontend/src/lib/queries/pinjaman.ts`, `pinjaman-riwayat.ts`
+  - `frontend/src/components/master/DaftarJenisPinjaman.tsx`, `frontend/src/components/transaksi/PinjamanForm.tsx`, `TinjauPengajuan.tsx`
+  - `anggota/src/lib/sesi.ts`, `anggota/src/app/actions/auth.ts`, `akun.ts`, `anggota/src/app/auth/google/callback/route.ts`, `anggota/src/components/PenjagaSesi.tsx`, `anggota/src/app/(app)/layout.tsx`, `anggota/src/app/masuk/page.tsx`, `anggota/src/app/(app)/ajukan/page.tsx`, `FormAjukan.tsx`
+- **Tindakan Lanjutan:**
+  - Jalankan migrasi DB `ALTER TABLE jenis_kredit ADD COLUMN IF NOT EXISTS min_plafond numeric(18,2) NOT NULL DEFAULT 0;` di Postgres lokal & produksi.
+  - Commit, push ke `origin/main`, lalu pull & rebuild di VPS Koperasi.
+
 ### 1 Nov 2026 - Optimasi Kecepatan Halaman COA (/dashboard/accounting/coa) dan Anggota
 - **Apa & Mengapa**:
   - Mengatasi masalah pemuatan sangat lambat pada halaman COA (`/dashboard/accounting/coa`):

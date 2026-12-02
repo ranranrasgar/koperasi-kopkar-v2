@@ -21,7 +21,7 @@ export interface JenisPinjaman {
     bunga_kredit: number; bunga_per: string; persen_adm: number; persen_provisi: number; persen_denda: number
     mak_cicilan: number; jatuh_tempo: number; hide: boolean
     pakai_adm: number; pakai_denda: number; pakai_um: number; kunci_jika_melebihi_grade: number; kunci_hanya_untuk_staff: number
-    kunci_jika_sisa: number; hitung_shu: number; maks_plafond: number
+    kunci_jika_sisa: number; hitung_shu: number; maks_plafond: number; min_plafond: number
     coa_kredit: string | null; coa_jasa: string | null; coa_adm: string | null; coa_provisi: string | null
 }
 export interface GradeAnggota { rp_grade: number; n: number }
@@ -82,6 +82,7 @@ function FormJenis({ awal, akun, grade, selesai }: { awal: JenisPinjaman | null;
     const [shu, setShu] = useState(awal?.hitung_shu === 1)
     const [sembunyi, setSembunyi] = useState(awal?.hide ?? false)
     const [maks, setMaks] = useState(String(awal?.maks_plafond ?? 0).replace(/\.0+$/, "").replace(/^0$/, ""))
+    const [minPlaf, setMinPlaf] = useState(String(awal?.min_plafond ?? 0).replace(/\.0+$/, "").replace(/^0$/, ""))
     const [coa, setCoa] = useState({ kredit: awal?.coa_kredit ?? "", jasa: awal?.coa_jasa ?? "", adm: awal?.coa_adm ?? "", provisi: awal?.coa_provisi ?? "" })
 
     const hapusIni = async () => {
@@ -145,9 +146,14 @@ function FormJenis({ awal, akun, grade, selesai }: { awal: JenisPinjaman | null;
 
                     <fieldset className="space-y-2 rounded-md border p-3">
                         <legend className="px-1 text-xs font-semibold text-muted-foreground">Plafond pinjaman</legend>
-                        <Field label="Maksimal Plafond (Rp)" htmlFor="maks_plafond" hint="Kosong atau 0 = tidak dibatasi">
-                            <InputUang id="maks_plafond" name="maks_plafond" value={maks} onChange={setMaks} className="text-right" />
-                        </Field>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <Field label="Minimal Plafond (Rp)" htmlFor="min_plafond" hint="Kosong atau 0 = tidak dibatasi">
+                                <InputUang id="min_plafond" name="min_plafond" value={minPlaf} onChange={setMinPlaf} className="text-right" />
+                            </Field>
+                            <Field label="Maksimal Plafond (Rp)" htmlFor="maks_plafond" hint="Kosong atau 0 = tidak dibatasi">
+                                <InputUang id="maks_plafond" name="maks_plafond" value={maks} onChange={setMaks} className="text-right" />
+                            </Field>
+                        </div>
                         <p className="text-xs leading-relaxed text-muted-foreground">
                             Bila <b>Kunci jika melebihi grade</b> dicentang dan anggota punya nominal grade, <b>grade yang diutamakan</b> (maksimal plafond diabaikan).
                             Maksimal plafond berlaku bila grade tidak dikunci, atau nominal grade anggota belum diisi.
@@ -157,13 +163,19 @@ function FormJenis({ awal, akun, grade, selesai }: { awal: JenisPinjaman | null;
                                 <thead className="bg-muted text-muted-foreground"><tr><th className="px-2 py-1 text-right">Grade anggota</th><th className="px-2 py-1 text-right">Anggota</th><th className="px-2 py-1 text-right">Batas pinjaman</th></tr></thead>
                                 <tbody>
                                     {grade.map((g) => {
+                                        const minN = Number(minPlaf.replace(/\D/g, "")) || 0
                                         const b = batasPlafon({ kunciGrade, maksPlafond: Number(maks.replace(/\D/g, "")) || 0 }, g.rp_grade)
+                                        const diBawahMin = minN > 0 && b !== null && b.batas > 0 && b.batas < minN
                                         return (
                                             <tr key={g.rp_grade} className="border-t">
                                                 <td className="px-2 py-1 text-right tabular-nums">{formatAngka(g.rp_grade)}</td>
                                                 <td className="px-2 py-1 text-right tabular-nums">{formatAngka(g.n)}</td>
-                                                <td className={cn("px-2 py-1 text-right tabular-nums font-medium", b?.batas === 0 && "text-red-600")}>
-                                                    {b === null ? "Tidak dibatasi" : b.batas === 0 ? "Tidak bisa" : `${formatAngka(b.batas)} (${b.sumber === "grade" ? "grade" : "maksimal"})`}
+                                                <td className={cn("px-2 py-1 text-right tabular-nums font-medium", (b?.batas === 0 || diBawahMin) && "text-red-600")}>
+                                                    {b === null
+                                                        ? (minN > 0 ? `Min. ${formatAngka(minN)}` : "Tidak dibatasi")
+                                                        : b.batas === 0 ? "Tidak bisa"
+                                                        : diBawahMin ? `Tidak bisa (< min ${formatAngka(minN)})`
+                                                        : `${minN > 0 ? `${formatAngka(minN)} – ` : ""}${formatAngka(b.batas)} (${b.sumber === "grade" ? "grade" : "maksimal"})`}
                                                 </td>
                                             </tr>
                                         )
@@ -222,12 +234,12 @@ export function DaftarJenisPinjaman({ baris, akun, grade }: { baris: JenisPinjam
                             <tr>
                                 <th className="px-3 py-2 text-left">Kode</th><th className="px-3 py-2 text-left">Nama Kredit</th><th className="px-3 py-2 text-left">Grup</th>
                                 <th className="px-3 py-2 text-right">Max. Cicilan</th><th className="px-3 py-2 text-right">Jasa</th><th className="px-3 py-2 text-right">Adm</th>
-                                <th className="px-3 py-2 text-right">Provisi</th><th className="px-3 py-2 text-right">Maks. Plafond</th><th className="px-3 py-2 text-left">COA Kredit</th>
+                                <th className="px-3 py-2 text-right">Provisi</th><th className="px-3 py-2 text-right">Min. Plafond</th><th className="px-3 py-2 text-right">Maks. Plafond</th><th className="px-3 py-2 text-left">COA Kredit</th>
                                 <th className="px-3 py-2 text-left">Jenis</th><th className="px-3 py-2 text-left">Aturan</th><th className="w-12"></th>
                             </tr>
                         </thead>
                         <tbody>
-                            {tampil.length === 0 && <tr><td colSpan={12} className="p-8 text-center text-muted-foreground">Tidak ada jenis pinjaman yang cocok dengan &quot;{cari}&quot;.</td></tr>}
+                            {tampil.length === 0 && <tr><td colSpan={13} className="p-8 text-center text-muted-foreground">Tidak ada jenis pinjaman yang cocok dengan &quot;{cari}&quot;.</td></tr>}
                             {tampil.map((b) => (
                                 <tr key={b.id} className={cn("border-t hover:bg-muted/30", b.hide && "text-muted-foreground")}>
                                     <td className="px-3 py-1.5 font-mono text-xs">{b.kode_kredit}</td>
@@ -237,6 +249,7 @@ export function DaftarJenisPinjaman({ baris, akun, grade }: { baris: JenisPinjam
                                     <td className="px-3 py-1.5 text-right tabular-nums">{persen(b.bunga_kredit)}</td>
                                     <td className="px-3 py-1.5 text-right tabular-nums">{b.persen_adm ? persen(b.persen_adm) : "-"}</td>
                                     <td className="px-3 py-1.5 text-right tabular-nums">{b.persen_provisi ? persen(b.persen_provisi) : "-"}</td>
+                                    <td className="px-3 py-1.5 text-right tabular-nums">{b.min_plafond > 0 ? formatAngka(b.min_plafond) : "-"}</td>
                                     <td className="px-3 py-1.5 text-right tabular-nums">{b.maks_plafond > 0 ? formatAngka(b.maks_plafond) : "-"}</td>
                                     <td className="px-3 py-1.5 font-mono text-xs">{b.coa_kredit}</td>
                                     <td className="px-3 py-1.5 whitespace-nowrap">{b.jenis_pinjaman}</td>
