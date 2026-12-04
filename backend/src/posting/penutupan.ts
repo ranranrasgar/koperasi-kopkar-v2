@@ -21,10 +21,20 @@ export async function tutupPinjaman(db: Db, i: InputTutup) {
                 ${sqlLunasTunai('p')} lunas FROM pinjaman_tunai p WHERE p.id = $1`, [p.id])).rows[0];
     if (lunas) throw new Error(`Pinjaman ${i.noPinjaman} sudah lunas`);
 
-    // Potongan bulan berjalan yang belum diposting masih memuat angsuran pinjaman ini.
+    // Potongan bulan berjalan yang masih akan diposting memuat angsuran pinjaman ini (abaikan anggota tidak dipotong, nominal 0, atau bagian yang sudah diposting).
     const belum = (await db.query<{ periode: string; status: string }>(
-        `SELECT g.periode, g.status FROM potongan_gaji_pinjaman x JOIN potongan_gaji g ON g.id = x.potongan_gaji_id
-          WHERE x.pinjaman_id = $1 AND x.jenis <> 'kpr' AND g.status <> 'diposting' AND COALESCE(x.no_bukti, '') = ''`, [p.id])).rows;
+        `SELECT g.periode, g.status
+           FROM potongan_gaji_pinjaman x
+           JOIN potongan_gaji g ON g.id = x.potongan_gaji_id
+           JOIN potongan_gaji_anggota ga ON ga.potongan_gaji_id = g.id AND ga.anggota_id = x.anggota_id
+          WHERE x.pinjaman_id = $1 AND x.jenis <> 'kpr'
+            AND g.status <> 'diposting' AND COALESCE(x.no_bukti, '') = ''
+            AND ga.dipotong = true AND (x.pokok + x.jasa + x.adm + x.provisi) > 0
+            AND NOT EXISTS (
+                SELECT 1 FROM potongan_gaji_posting pgp
+                 WHERE pgp.potongan_gaji_id = g.id
+                   AND pgp.bagian = CASE x.grup WHEN 'KOPERASI' THEN 'koperasi' ELSE 'bank' END
+            )`, [p.id])).rows;
     const terkunci = belum.find((b) => b.status !== 'draf');
     if (terkunci) throw new Error(`Pinjaman ini ada di Potongan Gaji ${terkunci.periode} yang sedang diposting. Selesaikan periode itu dulu.`);
 

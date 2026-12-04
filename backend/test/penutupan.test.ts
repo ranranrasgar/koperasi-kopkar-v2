@@ -45,3 +45,39 @@ test('tutup pinjaman tanpa jurnal: lunas, jurnal dan buku tetap, bisa dibatalkan
         assert.equal((await db.query('SELECT count(*)::int n FROM pinjaman_penutupan WHERE no_pinjaman = $1', [no])).rows[0].n, 2);
     });
 });
+
+test('tutup pinjaman pada periode potongan gaji sebagian: ditolak hanya bila dipotong=true dan bagian belum diposting', async () => {
+    const a = (await pool.query<{ id: string; kode_agt: string; nama: string }>(`SELECT id, kode_agt, nama FROM anggota WHERE rp_grade >= 1000000 ORDER BY id LIMIT 1`)).rows[0];
+    await inTx(async (db) => {
+        const kas = (await db.query(`SELECT id FROM perkiraan WHERE kode_perkiraan = '1.1.01.41'`)).rows[0].id;
+        const c = await cairkanPinjaman(db, { kodeAgt: a.kode_agt, kodeKredit: 'C01', tglPinjaman: '2026-10-22', pokok: 1000000, lama: 10, kasPerkiraanId: kas, opr: 'uji' } as never);
+        const no = c.noPinjaman;
+        const pid = (await db.query<{ id: string }>('SELECT id FROM pinjaman_tunai WHERE no_pinjaman = $1', [no])).rows[0].id;
+
+        const pg = (await db.query<{ id: string }>(
+            `INSERT INTO potongan_gaji (periode, status, dibuat_oleh) VALUES ('2099-01', 'sebagian', 'uji') RETURNING id`)).rows[0].id;
+        await db.query(
+            `INSERT INTO potongan_gaji_anggota (potongan_gaji_id, anggota_id, kode_agt, nama, dipotong)
+             VALUES ($1, $2, $3, $4, true)`, [pg, a.id, a.kode_agt, a.nama]);
+        await db.query(
+            `INSERT INTO potongan_gaji_pinjaman (potongan_gaji_id, anggota_id, jenis, pinjaman_id, no_pinjaman, grup, angsuran_ke, pokok, jasa, adm, provisi)
+             VALUES ($1, $2, 'tunai', $3, $4, 'BANK / PIHAK LAIN', 1, 100000, 10000, 0, 0)`, [pg, a.id, pid, no]);
+
+        // dipotong=true & bagian 'bank' belum diposting -> ditolak
+        await db.query('SAVEPOINT s1');
+        await assert.rejects(tutupPinjaman(db, { noPinjaman: no, alasan: 'Lunas langsung ke BRI', opr: 'uji' }), /sedang diposting/);
+        await db.query('ROLLBACK TO SAVEPOINT s1');
+
+        // dipotong=false pada periode sebagian -> boleh ditutup
+        await db.query('UPDATE potongan_gaji_anggota SET dipotong = false WHERE potongan_gaji_id = $1 AND anggota_id = $2', [pg, a.id]);
+        await tutupPinjaman(db, { noPinjaman: no, alasan: 'Resign bayar sendiri ke BRI', opr: 'uji' });
+        await batalTutupPinjaman(db, { noPinjaman: no, opr: 'uji' });
+
+        // dipotong=true tetapi bagian 'bank' sudah diposting -> boleh ditutup
+        await db.query('UPDATE potongan_gaji_anggota SET dipotong = true WHERE potongan_gaji_id = $1 AND anggota_id = $2', [pg, a.id]);
+        await db.query(
+            `INSERT INTO potongan_gaji_posting (potongan_gaji_id, bagian, tgl_posting, kas_perkiraan_id, transaksi, jumlah, diposting_oleh)
+             VALUES ($1, 'bank', '2099-01-31', $2, 0, 0, 'uji')`, [pg, kas]);
+        await tutupPinjaman(db, { noPinjaman: no, alasan: 'Lunas langsung ke BRI', opr: 'uji' });
+    });
+});
