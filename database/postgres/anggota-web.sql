@@ -702,3 +702,33 @@ CREATE TABLE IF NOT EXISTS gaji_slip (
     hasil jsonb,
     PRIMARY KEY (periode_id, karyawan_id)
 );
+
+-- Aturan pencairan simpanan online (khususnya Simpanan Sukarela, kode 03): 0 = tidak dibatasi.
+ALTER TABLE jenis_simpanan ADD COLUMN IF NOT EXISTS min_pencairan numeric(20,4) NOT NULL DEFAULT 0;
+ALTER TABLE jenis_simpanan ADD COLUMN IF NOT EXISTS maks_pencairan numeric(20,4) NOT NULL DEFAULT 0;
+
+-- Pengajuan pencairan simpanan sukarela online dari aplikasi anggota (PWA).
+-- Alur status: menunggu -> siap_cair (disetujui, siap transfer manual) -> cair (otomatis posting SMPK + jurnal), atau ditolak.
+CREATE TABLE IF NOT EXISTS pengajuan_pencairan_sukarela (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    anggota_id bigint NOT NULL REFERENCES anggota(id),
+    kode_agt varchar(20) NOT NULL,
+    jumlah numeric(20,4) NOT NULL CHECK (jumlah > 0),
+    keterangan varchar(200),
+    bank_nama varchar(50),
+    bank_no_rek varchar(50),
+    bank_atas_nama varchar(100),
+    status varchar(12) NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu', 'siap_cair', 'cair', 'ditolak')),
+    alasan_tolak varchar(255),
+    diproses_oleh varchar(50),
+    diproses_pada timestamptz,
+    dicairkan_oleh varchar(50),
+    dicairkan_pada timestamptz,
+    tgl_cair date,
+    kas_perkiraan_id bigint REFERENCES perkiraan(id),
+    simpanan_id bigint REFERENCES simpanan(id),
+    no_bukti varchar(30),
+    dibuat_pada timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_pengajuan_sukarela_status ON pengajuan_pencairan_sukarela (status, dibuat_pada DESC);
+CREATE INDEX IF NOT EXISTS ix_pengajuan_sukarela_anggota ON pengajuan_pencairan_sukarela (anggota_id, dibuat_pada DESC);

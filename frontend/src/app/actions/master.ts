@@ -197,10 +197,16 @@ export async function simpanJenisSimpananAction(_: HasilSimpan, f: FormData): Pr
     return simpan(MENU.jenisSimpanan, "/dashboard/settings/jenis-simpanan", "ubah", async (db) => {
         const id = Number(f.get("id"))
         const coa = await akun(db, f, "coa_id", "Akun simpanan")
-        const { rows: r } = await db.query(`UPDATE jenis_simpanan SET nama_simpanan=$1, persen_laba=$2, up_persen=$3, endapan=$4, coa_id=$5, coa_simpanan=$6
-            WHERE id=$7 RETURNING kode_simpanan`,
+        const minCair = angka(f, "min_pencairan", "Minimal pencairan", { min: 0, maks: 1_000_000_000_000 })
+        const maksCair = angka(f, "maks_pencairan", "Maksimal pencairan", { min: 0, maks: 1_000_000_000_000 })
+        if (Number(maksCair) > 0 && Number(minCair) > Number(maksCair)) {
+            throw new Salah("Minimal pencairan tidak boleh lebih besar dari Maksimal pencairan")
+        }
+        const { rows: r } = await db.query(`UPDATE jenis_simpanan SET nama_simpanan=$1, persen_laba=$2, up_persen=$3, endapan=$4, coa_id=$5, coa_simpanan=$6,
+            min_pencairan=$7, maks_pencairan=$8
+            WHERE id=$9 RETURNING kode_simpanan`,
             [teks(f, "nama_simpanan", "Nama simpanan", true, 50), angka(f, "persen_laba", "Persen laba", { min: 0, maks: 100 }),
-             angka(f, "up_persen", "Kenaikan (%)", { min: 0, maks: 100 }), f.get("endapan") ? 1 : 0, coa.id, coa.pr_id, id])
+             angka(f, "up_persen", "Kenaikan (%)", { min: 0, maks: 100 }), f.get("endapan") ? 1 : 0, coa.id, coa.pr_id, minCair, maksCair, id])
         if (r.length === 0) throw new Salah("Jenis simpanan tidak ada")
         return "Jenis simpanan disimpan"
     })

@@ -35,6 +35,15 @@ export default async function SimpananPage(props: PageProps<"/simpanan">) {
             <div className="px-5 pt-2">
                 <HeroSimpanan total={rupiah(total)} jumlahJenis={daftar.length} terakhir={terakhir ? tanggal(terakhir) : "-"} />
 
+                <Link href="/simpanan/cairkan" className="mt-4 flex items-center gap-3 rounded-2xl border border-garis bg-permukaan px-4 py-3.5 transition-colors active:bg-garis/40">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-utama text-pada-utama"><ArrowUpRight size={19} strokeWidth={2} /></span>
+                    <div className="min-w-0 flex-1">
+                        <p className="text-[0.9375rem] font-semibold">Cairkan Simpanan Sukarela</p>
+                        <p className="text-xs text-redup">Ajukan pencairan online ke rekening Anda</p>
+                    </div>
+                    <ChevronRight size={18} className="shrink-0 text-redup" />
+                </Link>
+
                 <JudulBagian>Rincian tabungan</JudulBagian>
                 {daftar.length === 0 ? (
                     <Kartu><Kosong judul="Belum ada simpanan" isi="Setoran simpanan Anda akan tampil di sini." /></Kartu>

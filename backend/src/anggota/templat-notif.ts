@@ -18,6 +18,7 @@ export interface BidangTemplat {
 
 const PENGAJUAN = ['nama', 'jenis', 'pokok', 'lama'];
 const PENCAIRAN = ['nama', 'jenis', 'pokok', 'lama', 'tanggal', 'no_pinjaman', 'angsuran1', 'jatuh_tempo1', 'keterangan'];
+const PENCAIRAN_SUKARELA = ['nama', 'jumlah', 'rekening', 'alasan', 'tanggal', 'no_bukti'];
 
 export const BIDANG_TEMPLAT: BidangTemplat[] = [
     { kunci: 'pengajuan_disetujui.judul', kelompok: 'Pengajuan kredit disetujui', label: 'Judul notifikasi dan email', bawaan: 'Pengajuan kredit disetujui', peubah: PENGAJUAN, maks: 50 },
@@ -28,6 +29,12 @@ export const BIDANG_TEMPLAT: BidangTemplat[] = [
     { kunci: 'pencairan.isi', kelompok: 'Pinjaman dicairkan', label: 'Isi notifikasi', bawaan: '{jenis} {pokok} ({lama} bulan) dicairkan {tanggal}. Angsuran ke-1 {angsuran1} jatuh tempo {jatuh_tempo1}. Jadwal lengkap dikirim ke email Anda.', peubah: PENCAIRAN, maks: 500, panjang: true },
     { kunci: 'pencairan.email_pembuka', kelompok: 'Pinjaman dicairkan', label: 'Email: kalimat pembuka (sebelum rincian kredit)', bawaan: 'Pinjaman Anda telah dicairkan. Berikut informasinya:', peubah: PENCAIRAN, maks: 500, panjang: true },
     { kunci: 'pencairan.email_penutup', kelompok: 'Pinjaman dicairkan', label: 'Email: kalimat penutup (setelah jadwal angsuran)', bawaan: 'Jadwal angsuran lengkap tersedia di lampiran PDF email ini. Status pinjaman dan angsuran juga bisa dilihat kapan saja di aplikasi anggota.', peubah: PENCAIRAN, maks: 1000, panjang: true },
+    { kunci: 'pencairan_sukarela_disetujui.judul', kelompok: 'Pencairan sukarela disetujui', label: 'Judul notifikasi dan email', bawaan: 'Pencairan sukarela diproses', peubah: PENCAIRAN_SUKARELA, maks: 50 },
+    { kunci: 'pencairan_sukarela_disetujui.isi', kelompok: 'Pencairan sukarela disetujui', label: 'Isi notifikasi dan email', bawaan: 'Pengajuan pencairan simpanan sukarela {jumlah} disetujui dan masuk antrean transfer ke rekening {rekening}.', peubah: PENCAIRAN_SUKARELA, maks: 500, panjang: true },
+    { kunci: 'pencairan_sukarela_ditolak.judul', kelompok: 'Pencairan sukarela ditolak', label: 'Judul notifikasi dan email', bawaan: 'Pencairan sukarela ditolak', peubah: PENCAIRAN_SUKARELA, maks: 50 },
+    { kunci: 'pencairan_sukarela_ditolak.isi', kelompok: 'Pencairan sukarela ditolak', label: 'Isi notifikasi dan email', bawaan: 'Pengajuan pencairan simpanan sukarela {jumlah} tidak disetujui. {alasan}', peubah: PENCAIRAN_SUKARELA, maks: 500, panjang: true },
+    { kunci: 'pencairan_sukarela_cair.judul', kelompok: 'Pencairan sukarela sudah cair', label: 'Judul notifikasi dan email', bawaan: 'Pencairan sukarela sudah cair', peubah: PENCAIRAN_SUKARELA, maks: 50 },
+    { kunci: 'pencairan_sukarela_cair.isi', kelompok: 'Pencairan sukarela sudah cair', label: 'Isi notifikasi dan email', bawaan: 'Pencairan simpanan sukarela {jumlah} telah ditransfer ke rekening {rekening} pada {tanggal} (No. {no_bukti}).', peubah: PENCAIRAN_SUKARELA, maks: 500, panjang: true },
 ];
 
 export const kunciTemplat = (kunci: string) => `templat.${kunci}`;

@@ -95,6 +95,11 @@ export const allGroups: MenuGroup[] = [
                 href: "/dashboard/savings/withdraw"
             },
             {
+                label: "Pengajuan Sukarela",
+                icon: "request_quote",
+                href: "/dashboard/savings/requests"
+            },
+            {
                 label: "Rekap Simpanan",
                 icon: "account_balance_wallet",
                 href: "/dashboard/savings"

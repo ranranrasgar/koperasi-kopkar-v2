@@ -97,6 +97,7 @@ export const MENU = {
     pengaturanGaji: "Pengaturan Gaji (web)",
     lemburKaryawan: "Lembur Karyawan (web)",
     penggajian: "Penggajian (web)",
+    pengajuanSukarela: "Pengajuan Pencairan Sukarela (web)",
 } as const
 
 /**
@@ -190,6 +191,7 @@ export const AKSES_HALAMAN: Record<string, string[]> = {
     "/dashboard/members/karyawan-mattel": [MENU.karyawanMattel, MENU.daftarKaryawan, MENU.lapDaftarKaryawan],
     "/dashboard/members/mobile-users": [MENU.user, MENU.requestUser],
     "/dashboard/savings/cards": [MENU.kartuSimpanan],
+    "/dashboard/savings/requests": [MENU.pengajuanSukarela],
     "/dashboard/savings/analytics": [MENU.lapGrafikSimpanan],
     "/dashboard/savings/time-deposits": [MENU.lapSimpananBerjangka],
     "/dashboard/loans/apply": [MENU.pengajuan],
@@ -245,7 +247,7 @@ const TAMBAH = ["tambah"] as const, UBAH = ["ubah"] as const, UBAH_HAPUS = ["uba
 export const AKSI_IZIN: Record<string, readonly AksiIzin[]> = {
     [MENU.daftarAnggota]: UBAH_HAPUS, [MENU.inputAnggota]: TAMBAH, [MENU.karyawanMattel]: UBAH_HAPUS, [MENU.daftarKaryawan]: UBAH_HAPUS, [MENU.user]: UBAH_HAPUS,
     [MENU.company]: UBAH, [MENU.jenisSimpanan]: UBAH, [MENU.jenisPinjaman]: SEMUA, [MENU.gradeAnggota]: SEMUA, [MENU.coa]: SEMUA,
-    [MENU.setoranSimpanan]: TAMBAH, [MENU.pencairanSimpanan]: TAMBAH, [MENU.pengajuan]: UBAH,
+    [MENU.setoranSimpanan]: TAMBAH, [MENU.pencairanSimpanan]: TAMBAH, [MENU.pengajuanSukarela]: UBAH, [MENU.pengajuan]: UBAH,
     [MENU.cairKoperasi]: TAMBAH, [MENU.cairBank]: TAMBAH, [MENU.cairKpr]: TAMBAH, [MENU.angsurKoperasi]: TAMBAH, [MENU.angsurBank]: TAMBAH, [MENU.angsurKpr]: TAMBAH,
     [MENU.titipan]: ["tambah", "hapus"], [MENU.jurnalUmum]: SEMUA, [MENU.jurnalPenyesuaian]: SEMUA, [MENU.bankBook]: SEMUA,
     [MENU.generatePotongan]: ["tambah", "ubah"], [MENU.unitUsaha]: ["tambah", "ubah"], [MENU.produkKantin]: ["tambah", "ubah"],

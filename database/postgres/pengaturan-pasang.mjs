@@ -43,6 +43,7 @@ const PECAHAN_IZIN = {
     'Pengaturan Gaji (web)': [MENU_MODE],
     'Lembur Karyawan (web)': [MENU_MODE],
     'Penggajian (web)': [MENU_MODE],
+    'Pengajuan Pencairan Sukarela (web)': ['Pencairan Simpanan'],
 };
 // Grup untuk petugas kantin (boleh orang luar): hanya menu kantin. Dibuat sekali; setelah itu izinnya milik Kelola Hak Akses.
 const GRUP_KANTIN = 'Kantin';

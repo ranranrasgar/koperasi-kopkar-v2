@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { notFound } from "next/navigation"
+import { ArrowUpRight } from "lucide-react"
 import { Arus, batasBaris, Blok, Kartu, Kepala, Kosong, MuatLagi } from "@/components/ui"
 import { wajibAnggota } from "@/lib/anggota"
 import { mutasiSimpanan } from "@/lib/data"
@@ -37,6 +39,12 @@ export default async function MutasiSimpananPage(props: PageProps<"/simpanan/[ko
                     </dl>
                     <p className="mt-3 text-xs text-redup">{m.total.toLocaleString("id-ID")} transaksi</p>
                 </Blok>
+
+                {kode === "03" && (
+                    <Link href="/simpanan/cairkan" className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-utama text-sm font-semibold text-pada-utama active:opacity-90">
+                        <ArrowUpRight size={18} /> Ajukan Pencairan Sukarela
+                    </Link>
+                )}
 
                 <h2 className="mb-1 mt-8 text-[0.9375rem] font-semibold">Mutasi terbaru</h2>
                 {m.baris.length === 0 ? (
