@@ -1,4 +1,4 @@
-import { sqlLunasTunai, sqlSisaPokokJadwal, sqlSisaTagihan } from "@kopkar/backend/src/pinjaman-sisa.ts"
+import { sqlLunasTunai, sqlSisaTagihan } from "@kopkar/backend/src/pinjaman-sisa.ts"
 import "server-only"
 import { tokenGambar } from "@kopkar/backend/src/anggota/gambar.ts"
 import * as bersama from "@kopkar/backend/src/anggota/queries.ts"
@@ -16,9 +16,16 @@ const SISA_LUNAS = 100
 // Pinjaman tunai LUNAS menurut sqlLunasTunai (backend/src/pinjaman-sisa.ts), sama dengan admin: grup KOPERASI bila pokok + jasa kontrak sudah
 // terbayar (keputusan pengguna 16 November 2026); grup bank bila sisa pokok di rincian <= SISA_LUNAS ATAU semua cicilan sudah terbayar
 // (API aplikasi lama: pelunasan dengan potongan tidak mencatat debit pokok penuh, contoh CR-0321-10998). KPR lunas bila sisa pokok <= SISA_LUNAS.
-// Sisa yang ditampilkan: rumus desktop selama cicilan belum penuh; sesudahnya sisa tagihan (pokok + jasa kontrak) yang masih tertagih.
+// Sisa yang ditampilkan (pokok + jasa): jumlah pokok + jasa angsuran yang belum terbayar dari jadwal tagih
+// (atau sisa tagihan kontrak bila cicilan sudah penuh / jadwal belum tersedia).
 const sqlSisaTunai = (p: string) =>
-    `CASE WHEN ${p}.jml_cicilan >= ${p}.lama_angsuran THEN GREATEST(${sqlSisaTagihan(p)}, 0) ELSE ${sqlSisaPokokJadwal(p)} END`
+    `CASE WHEN ${p}.jml_cicilan >= ${p}.lama_angsuran THEN GREATEST(${sqlSisaTagihan(p)}, 0)
+          ELSE COALESCE(
+              (SELECT ROUND(SUM(x.debit_pokok + x.debit_bunga))
+                 FROM pinjaman_tunai_rincian_tagih x
+                WHERE x.pinjaman_tunai_id = ${p}.id AND x.angsuran_ke > ${p}.jml_cicilan),
+              GREATEST(${sqlSisaTagihan(p)}, 0)
+          ) END`
 
 export interface SaldoSimpanan { kode: string; nama: string; saldo: number }
 
@@ -78,7 +85,7 @@ export async function mutasiSimpananTerakhir(anggotaId: number, kode: string | n
 
 export interface PinjamanAktif {
     jenis: "tunai" | "kpr"; id: number; no_pinjaman: string; tgl_pinjaman: string; nama_kredit: string | null; grup: string
-    pokok: number; lama_angsuran: number; jml_cicilan: number; sisa: number; angsuran: number | null; jatuh_tempo: string | null
+    pokok: number; lama_angsuran: number; jml_cicilan: number; sisa: number; terbayar: number; angsuran: number | null; jatuh_tempo: string | null
     persen_bunga: number | null; selesai: string | null
 }
 
@@ -87,6 +94,8 @@ export async function pinjamanAktif(anggotaId: number) {
     return query<PinjamanAktif>(
         `SELECT 'tunai' jenis, p.id, p.no_pinjaman, p.tgl_pinjaman, jk.nama_kredit, COALESCE(jk.group_pinjaman, 'KOPERASI') grup,
                 p.rp_pinjaman_pokok pokok, p.lama_angsuran, p.jml_cicilan, ${sqlSisaTunai("p")} sisa,
+                COALESCE((SELECT ROUND(SUM(x.debit_pokok + x.debit_bunga)) FROM pinjaman_tunai_rincian_tagih x
+                           WHERE x.pinjaman_tunai_id = p.id AND x.angsuran_ke > 0 AND x.angsuran_ke <= p.jml_cicilan), 0) terbayar,
                 COALESCE(t.debit_pokok + t.debit_bunga + t.rp_adm + t.rp_provisi, ${sqlSisaTunai("p")}) angsuran, t.tanggal_angsuran jatuh_tempo,
                 jk.bunga_kredit persen_bunga, (SELECT max(x.tanggal_angsuran) FROM pinjaman_tunai_rincian_tagih x WHERE x.pinjaman_tunai_id = p.id) selesai
            FROM pinjaman_tunai p
@@ -96,6 +105,7 @@ export async function pinjamanAktif(anggotaId: number) {
           WHERE p.anggota_id = $1
          UNION ALL
          SELECT 'kpr', k.id, k.no_pinjaman, k.tgl_pinjaman, jk.nama_kredit, 'KPR', k.rp_pinjaman_pokok, k.lama_angsuran, k.jml_cicilan, r.sisa,
+                GREATEST(k.rp_pinjaman_pokok - r.sisa, 0),
                 LEAST(k.rp_angsuran_per_bulan, r.sisa), t.tanggal_angsuran,
                 jk.bunga_kredit, (SELECT max(x.tanggal_angsuran) FROM kpr_rincian_tagih x WHERE x.kpr_id = k.id)
            FROM kpr k

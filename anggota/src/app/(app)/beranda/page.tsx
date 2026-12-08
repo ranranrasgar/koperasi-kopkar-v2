@@ -118,8 +118,8 @@ export default async function BerandaPage() {
                         </div>
                         <div className="mt-3.5"><Kemajuan ke={utama.jml_cicilan} dari={utama.lama_angsuran} /></div>
                         <div className="angka mt-2 flex justify-between gap-3 text-xs text-redup">
-                            <span>Terbayar {rupiah(Math.max(0, utama.pokok - utama.sisa))}</span>
-                            <span>Sisa pokok {rupiah(utama.sisa)}</span>
+                            <span>Terbayar {rupiah(utama.terbayar)}</span>
+                            <span>Sisa pinjaman {rupiah(utama.sisa)}</span>
                         </div>
                     </Link>
                     {lainnya.length > 0 && (

@@ -49,6 +49,22 @@ export async function tandaiAktif(db: Pemanggil, p: PenggunaAktif) {
     }
 }
 
+/** Catat pemakaian PWA anggota beserta status apakah dibuka dari aplikasi terpasang (standalone) atau browser. */
+export async function catatStatusPwa(db: Pemanggil, p: { penggunaId: number; perangkat?: string | null; terpasang: boolean }) {
+    try {
+        await db.query(
+            `UPDATE app_user
+                SET pwa_terakhir = now(),
+                    pwa_perangkat = COALESCE($2, pwa_perangkat),
+                    pwa_terpasang = pwa_terpasang OR $3,
+                    pwa_terpasang_pada = CASE WHEN $3 AND pwa_terpasang_pada IS NULL THEN now() ELSE pwa_terpasang_pada END
+              WHERE id = $1`,
+            [p.penggunaId, p.perangkat?.slice(0, 60) ?? null, p.terpasang]);
+    } catch (e) {
+        console.error('catat status pwa gagal:', e);
+    }
+}
+
 const terakhirAndroid = new Map<number, number>();
 /** Aplikasi Android tidak mengirim sinyal; setiap permintaannya menjadi sinyal, paling sering sekali semenit per akun. */
 export function tandaiAktifAndroid(db: Pemanggil, p: Omit<PenggunaAktif, 'kanal' | 'halaman' | 'perangkat'>) {

@@ -17,8 +17,7 @@ function Chip({ children, kelas }: { children: React.ReactNode; kelas: string })
 
 /** Kontrak pinjaman berjalan: statistik, kemajuan, dan jatuh tempo berikutnya. Seluruh kartu membuka rincian dan jadwal pinjaman. */
 function KontrakBerjalan({ p, hari }: { p: PinjamanAktif; hari: string }) {
-    const terbayar = Math.max(0, p.pokok - p.sisa)
-    const persenBayar = p.pokok > 0 ? Math.min(100, Math.round((terbayar / p.pokok) * 100)) : 0
+    const persenBayar = p.lama_angsuran > 0 ? Math.min(100, Math.round((p.jml_cicilan / p.lama_angsuran) * 100)) : 0
     const sisaHari = p.jatuh_tempo ? selisihHari(hari, p.jatuh_tempo) : null
     return (
         <Link href={`/pinjaman/${p.jenis}/${p.id}`} className="block rounded-[var(--radius-kartu)] border border-garis bg-permukaan p-4 transition-colors active:bg-garis/30">
@@ -34,7 +33,7 @@ function KontrakBerjalan({ p, hari }: { p: PinjamanAktif; hari: string }) {
             </div>
 
             <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-garis text-center">
-                {[["Pokok awal", rupiah(p.pokok)], ["Sisa pokok", rupiah(p.sisa)], ["Jasa", persen(p.persen_bunga)]].map(([l, v]) => (
+                {[["Pokok awal", rupiah(p.pokok)], ["Sisa pinjaman", rupiah(p.sisa)], ["Jasa", persen(p.persen_bunga)]].map(([l, v]) => (
                     <div key={l} className="bg-utama-lembut px-1.5 py-2.5">
                         <dt className="text-[0.6875rem] text-redup">{l}</dt>
                         <dd className="angka mt-0.5 text-[0.8125rem] font-bold leading-tight">{v}</dd>

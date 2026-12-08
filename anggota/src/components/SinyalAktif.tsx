@@ -9,7 +9,9 @@ export function SinyalAktif() {
     useEffect(() => {
         const kirim = (baru = false) => {
             if (document.visibilityState !== "visible") return
-            fetch("/api/sinyal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ h: path, baru }), keepalive: true }).catch(() => {})
+            const terpasang = window.matchMedia("(display-mode: standalone)").matches
+                || (navigator as Navigator & { standalone?: boolean }).standalone === true
+            fetch("/api/sinyal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ h: path, baru, terpasang }), keepalive: true }).catch(() => {})
         }
         kirim(true)
         const berkala = () => kirim()

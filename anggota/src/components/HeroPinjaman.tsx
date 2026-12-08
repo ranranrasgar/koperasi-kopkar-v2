@@ -27,7 +27,7 @@ export function HeroPinjaman({ lunas, nama, info, sisa, pokok, jasa, angsuran, s
             <h2 className="mt-3 text-[1.25rem] font-bold leading-tight tracking-tight">{nama}</h2>
             <p className="mt-0.5 text-xs opacity-75">{info}</p>
 
-            <p className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] opacity-80">{lunas ? "Pinjaman lunas" : "Sisa pokok pinjaman"}</p>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-[0.12em] opacity-80">{lunas ? "Pinjaman lunas" : "Sisa pinjaman (pokok + jasa)"}</p>
             <p className="angka mt-1 text-[2rem] font-bold leading-tight tracking-tight">{tampil(sisa)}</p>
 
             <dl className="mt-4 grid grid-cols-2 divide-x divide-white/15 rounded-2xl bg-white/10 py-3">

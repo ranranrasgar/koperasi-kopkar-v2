@@ -732,3 +732,9 @@ CREATE TABLE IF NOT EXISTS pengajuan_pencairan_sukarela (
 );
 CREATE INDEX IF NOT EXISTS ix_pengajuan_sukarela_status ON pengajuan_pencairan_sukarela (status, dibuat_pada DESC);
 CREATE INDEX IF NOT EXISTS ix_pengajuan_sukarela_anggota ON pengajuan_pencairan_sukarela (anggota_id, dibuat_pada DESC);
+
+-- Pemantauan pemakaian aplikasi anggota (PWA terpasang / standalone vs browser).
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS pwa_terpasang boolean NOT NULL DEFAULT false;
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS pwa_terpasang_pada timestamptz;
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS pwa_terakhir timestamptz;
+ALTER TABLE app_user ADD COLUMN IF NOT EXISTS pwa_perangkat varchar(60);
