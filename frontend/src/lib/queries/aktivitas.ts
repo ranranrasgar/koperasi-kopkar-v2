@@ -126,7 +126,7 @@ export function daftarAnggotaBelumPakaiPwa(cari = "") {
                     AND (u.pwa_terakhir IS NOT NULL OR u.pwa_terpasang = true OR i.app_user_id IS NOT NULL OR pa.pengguna_id IS NOT NULL OR lp.pengguna_id IS NOT NULL)
              )
         SELECT a.id::int AS anggota_id, a.kode_agt, a.nik, a.nama,
-               u.username, COALESCE(NULLIF(u.email, ''), NULLIF(a.email, '')) AS email,
+               u.username, NULLIF(u.email, '') AS email,
                (u.id IS NOT NULL) AS punya_akun, u.status AS status_akun
           FROM anggota a
           LEFT JOIN LATERAL (
