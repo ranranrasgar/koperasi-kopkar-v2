@@ -11,7 +11,7 @@ import { formatAngka, hariIni } from "@/lib/format"
 import { ukuranHalaman } from "@/lib/halaman"
 import { isTanggal, sp } from "@/lib/list"
 import { wajibIzin } from "@/lib/operator"
-import { BATAS_RIWAYAT, daftarPenggunaPwa, penggunaOnline, ringkasHariIni, ringkasPwa, riwayatAktivitas } from "@/lib/queries/aktivitas"
+import { BATAS_RIWAYAT, daftarAnggotaBelumPakaiPwa, daftarPenggunaPwa, penggunaOnline, ringkasHariIni, ringkasPwa, riwayatAktivitas } from "@/lib/queries/aktivitas"
 import { cn } from "@/lib/utils"
 
 export const dynamic = "force-dynamic"
@@ -45,28 +45,30 @@ export default async function AktivitasPenggunaPage(props: PageProps<"/dashboard
     const o = await wajibIzin("/dashboard/settings/aktivitas") // layout tidak dijalankan ulang pada navigasi antarhalaman
     const s = await props.searchParams
     const tabParam = sp(s, "tab")
-    const tab = tabParam === "riwayat" || tabParam === "terpasang" || tabParam === "belum-install" ? tabParam : "online"
+    const tab = tabParam === "riwayat" || tabParam === "terpasang" || tabParam === "belum-install" || tabParam === "belum-pakai" ? tabParam : "online"
     const hari = hariIni()
     const filter = {
         dari: isTanggal(sp(s, "dari")) ? sp(s, "dari") : geser(hari, -6), sampai: isTanggal(sp(s, "sampai")) ? sp(s, "sampai") : hari,
         kanal: sp(s, "kanal"), aksi: sp(s, "aksi") in AKSI ? sp(s, "aksi") : "", cari: sp(s, "cari").trim().slice(0, 60),
     }
-    const [online, ringkas, statPwa, log, daftarPwa] = await Promise.all([
+    const [online, ringkas, statPwa, log, daftarPwa, daftarBelumPakai] = await Promise.all([
         penggunaOnline(),
         ringkasHariIni(),
         ringkasPwa(),
         tab === "riwayat" ? riwayatAktivitas(filter) : [],
         tab === "terpasang" || tab === "belum-install" ? daftarPenggunaPwa(tab === "terpasang", filter.cari) : [],
+        tab === "belum-pakai" ? daftarAnggotaBelumPakaiPwa(filter.cari) : [],
     ])
     const admin = online.filter((x) => x.kanal === "admin")
     const anggota = online.filter((x) => x.kanal !== "admin")
 
     const pageSize = ukuranHalaman(sp(s, "pageSize"), 25)
-    const totalItem = tab === "riwayat" ? log.length : daftarPwa.length
+    const totalItem = tab === "riwayat" ? log.length : tab === "belum-pakai" ? daftarBelumPakai.length : daftarPwa.length
     const totalPages = Math.max(1, Math.ceil(totalItem / pageSize))
     const page = Math.min(totalPages, Math.max(1, parseInt(sp(s, "page") || "1", 10) || 1))
     const baris = log.slice((page - 1) * pageSize, page * pageSize)
     const barisPwa = daftarPwa.slice((page - 1) * pageSize, page * pageSize)
+    const barisBelumPakai = daftarBelumPakai.slice((page - 1) * pageSize, page * pageSize)
     const th = "px-3 py-2 text-left whitespace-nowrap"
     const tabLink = (k: string, label: string, n?: number) => (
         <Link href={`?tab=${k}`} scroll={false} aria-current={tab === k ? "page" : undefined}
@@ -83,8 +85,13 @@ export default async function AktivitasPenggunaPage(props: PageProps<"/dashboard
                 ["Nama", "Kode Anggota", "KPK", "Username", "Perangkat", "Push Notif", ...(tab === "terpasang" ? ["Terpasang Pada"] : []), "Terakhir Aktif"],
                 ...daftarPwa.map((u) => [u.nama, u.kode_agt ?? "", u.nik ?? "", u.username, u.perangkat ?? "", u.push_aktif ? "Aktif" : "Belum", ...(tab === "terpasang" ? [u.terpasang_pada ?? ""] : []), u.terakhir_aktif ?? ""]),
             ] }
-            : { nama: `riwayat-aktivitas_${filter.dari}_${filter.sampai}`, baris: [["Waktu", "Pengguna", "Jenis", "Aksi", "Modul", "Keterangan"],
-                ...log.map((l) => [l.waktu, l.nama, JENIS[l.kanal] ?? l.kanal, AKSI[l.aksi] ?? l.aksi, l.modul ?? "", l.ket ?? ""])] }
+            : tab === "belum-pakai"
+                ? { nama: `anggota-belum-pakai-pwa_${hari}`, baris: [
+                    ["Nama", "Kode Anggota", "KPK", "Status Akun", "Username", "Email"],
+                    ...daftarBelumPakai.map((u) => [u.nama, u.kode_agt, u.nik ?? "", u.punya_akun ? `Punya akun (${u.status_akun ?? "aktif"})` : "Belum daftar akun", u.username ?? "", u.email ?? ""]),
+                ] }
+                : { nama: `riwayat-aktivitas_${filter.dari}_${filter.sampai}`, baris: [["Waktu", "Pengguna", "Jenis", "Aksi", "Modul", "Keterangan"],
+                    ...log.map((l) => [l.waktu, l.nama, JENIS[l.kanal] ?? l.kanal, AKSI[l.aksi] ?? l.aksi, l.modul ?? "", l.ket ?? ""])] }
 
     return (
         <HalamanLaporan title="Aktivitas Pengguna" berhalaman
@@ -94,6 +101,7 @@ export default async function AktivitasPenggunaPage(props: PageProps<"/dashboard
                     {tabLink("online", "Sedang Online", online.length)}
                     {tabLink("terpasang", "Sudah Install PWA", statPwa.terpasang)}
                     {tabLink("belum-install", "Pakai Web (Belum Install)", statPwa.belumInstall)}
+                    {tabLink("belum-pakai", "Belum Pakai Aplikasi", statPwa.belumPakai)}
                     {tabLink("riwayat", "Riwayat Aktivitas")}
                 </div>
             }
@@ -180,6 +188,56 @@ export default async function AktivitasPenggunaPage(props: PageProps<"/dashboard
                                                 </td>
                                                 {tab === "terpasang" && <td className="px-3 py-1.5 font-mono text-xs whitespace-nowrap text-muted-foreground">{u.terpasang_pada ?? "-"}</td>}
                                                 <td className="px-3 py-1.5 font-mono text-xs whitespace-nowrap text-muted-foreground">{u.terakhir_aktif ?? "-"}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </>
+                ) : tab === "belum-pakai" ? (
+                    <>
+                        <form method="get" className="flex flex-wrap items-center gap-2 text-sm print:hidden">
+                            <input type="hidden" name="tab" value="belum-pakai" />
+                            <Input name="cari" aria-label="Cari" defaultValue={filter.cari} placeholder="Cari nama, kode anggota, KPK, username, email" className="h-9 w-72" />
+                            <button type="submit" className="h-9 rounded-md bg-primary px-4 font-medium text-primary-foreground hover:bg-primary/90">Cari</button>
+                        </form>
+                        <p className="text-xs text-muted-foreground">
+                            Anggota aktif yang belum pernah membuka aplikasi anggota (PWA), baik yang sudah punya akun mobile maupun yang belum mendaftar akun.
+                        </p>
+                        <div className="rounded-md border">
+                            <PaginasiUrl className="border-b" page={page} totalPages={totalPages} pageSize={pageSize} total={daftarBelumPakai.length} />
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-sm">
+                                    <thead className="bg-muted text-xs text-muted-foreground">
+                                        <tr>
+                                            <th className={th}>Anggota</th>
+                                            <th className={th}>Kode / KPK</th>
+                                            <th className={th}>Status Akun</th>
+                                            <th className={th}>Username</th>
+                                            <th className={th}>Email</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {barisBelumPakai.length === 0 && (
+                                            <tr>
+                                                <td colSpan={5} className="p-8 text-center text-muted-foreground">
+                                                    Semua anggota aktif sudah pernah menggunakan aplikasi anggota.
+                                                </td>
+                                            </tr>
+                                        )}
+                                        {barisBelumPakai.map((u) => (
+                                            <tr key={u.anggota_id} className="border-t">
+                                                <td className="px-3 py-1.5 font-medium">{u.nama}</td>
+                                                <td className="px-3 py-1.5 font-mono text-xs whitespace-nowrap">{u.kode_agt}{u.nik ? ` · ${u.nik}` : ""}</td>
+                                                <td className="px-3 py-1.5 whitespace-nowrap">
+                                                    <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                                                        u.punya_akun ? "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-400" : "bg-muted text-muted-foreground")}>
+                                                        {u.punya_akun ? `Punya akun (${u.status_akun ?? "aktif"})` : "Belum daftar akun"}
+                                                    </span>
+                                                </td>
+                                                <td className="px-3 py-1.5 font-mono text-xs">{u.username ?? "-"}</td>
+                                                <td className="px-3 py-1.5 text-xs text-muted-foreground">{u.email ?? "-"}</td>
                                             </tr>
                                         ))}
                                     </tbody>

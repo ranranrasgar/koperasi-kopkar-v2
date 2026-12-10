@@ -1,6 +1,8 @@
 // Konfigurasi tampilan tabel baca. Datanya diambil query SQL per halaman (src/lib/queries),
 // bukan CRUD generik: transaksi hanya lewat mesin posting backend.
 
+import { BADGE_SUMBER_PROSES, FILTER_SUMBER_PROSES } from "@kopkar/backend/src/posting/sumber-proses.ts"
+
 export interface ColumnConfig {
     key: string
     label: string
@@ -97,6 +99,7 @@ export const savingsLedgerConfig: ModuleConfig = {
     searchPlaceholder: "No. bukti, kode, KPK, atau nama",
     filters: [
         { key: "jenis", label: "Jenis", type: "select", options: [] }, // diisi dari jenis_simpanan
+        { key: "asal", label: "Asal Posting", type: "select", options: FILTER_SUMBER_PROSES },
         { key: "dari", label: "Dari Tanggal", type: "date" },
         { key: "sampai", label: "Sampai Tanggal", type: "date" },
     ],
@@ -112,6 +115,7 @@ export const savingsLedgerConfig: ModuleConfig = {
         { key: "rp_pengambilan", label: "Pengambilan", type: "currency" },
         { key: "rp_saldo", label: "Saldo", type: "currency" },
         { key: "status_koreksi", label: "Status", type: "badge", badgeMap: { batal: { label: "Dibatalkan", color: "red" }, pembalik: { label: "Pembalik", color: "orange" } } },
+        { key: "sumber_proses", label: "Asal", type: "badge", badgeMap: BADGE_SUMBER_PROSES },
         { key: "deskripsi", label: "Keterangan", type: "string", hidden: true },
         { key: "opr", label: "Operator", type: "string", hidden: true },
     ],
@@ -126,6 +130,7 @@ export const loanLedgerConfig: ModuleConfig = {
     filters: [
         { key: "grup", label: "Grup", type: "select", options: [] }, // diisi dari grup yang boleh dilihat operator
         { key: "kredit", label: "Jenis", type: "select", options: [] }, // diisi dari jenis_kredit
+        { key: "asal", label: "Asal Posting", type: "select", options: FILTER_SUMBER_PROSES },
         { key: "dari", label: "Dari Tanggal", type: "date" },
         { key: "sampai", label: "Sampai Tanggal", type: "date" },
     ],
@@ -149,6 +154,7 @@ export const loanLedgerConfig: ModuleConfig = {
         { key: "kas", label: "Kas/Bank", type: "string", hidden: true },
         { key: "jurnal", label: "Jurnal", type: "badge", badgeMap: { ada: { label: "Ada", color: "green" }, belum: { label: "Belum", color: "orange" } } },
         { key: "status_koreksi", label: "Status", type: "badge", badgeMap: { batal: { label: "Dibatalkan", color: "red" }, pembalik: { label: "Pembalik", color: "orange" } } },
+        { key: "sumber_proses", label: "Asal", type: "badge", badgeMap: BADGE_SUMBER_PROSES },
         { key: "deskripsi", label: "Keterangan", type: "string", hidden: true },
     ],
 }
@@ -181,6 +187,7 @@ export const journalConfig: ModuleConfig = {
         { key: "dari", label: "Dari Tanggal", type: "date" },
         { key: "sampai", label: "Sampai Tanggal", type: "date" },
         { key: "jenis", label: "Jenis", type: "select", options: [{ label: "Jurnal penyesuaian", value: "penyesuaian" }, { label: "Bukan penyesuaian", value: "umum" }] },
+        { key: "asal", label: "Asal Posting", type: "select", options: FILTER_SUMBER_PROSES },
         { key: "sumber", label: "Sumber", type: "select", options: [
             { label: "Simpanan", value: "simpanan" },
             { label: "Pencairan Pinjaman", value: "pinjaman_tunai" },
@@ -202,6 +209,7 @@ export const journalConfig: ModuleConfig = {
         { key: "debit_jurnalumum", label: "Debit", type: "currency", sortable: true },
         { key: "kredit_jurnalumum", label: "Kredit", type: "currency", sortable: true },
         { key: "jenis", label: "Jenis", type: "badge", badgeMap: { penyesuaian: { label: "Penyesuaian", color: "indigo" } } },
+        { key: "sumber_proses", label: "Asal", type: "badge", badgeMap: BADGE_SUMBER_PROSES },
         { key: "sumber_tipe", label: "Sumber", type: "string", hidden: true },
         { key: "opr", label: "Operator", type: "string", hidden: true },
     ],
@@ -216,6 +224,7 @@ export const adjustingConfig: ModuleConfig = {
     filters: [
         { key: "dari", label: "Dari Tanggal", type: "date" },
         { key: "sampai", label: "Sampai Tanggal", type: "date" },
+        { key: "asal", label: "Asal Posting", type: "select", options: FILTER_SUMBER_PROSES },
     ],
     columns: [
         { key: "tanggal_jurnalumum", label: "Tanggal", type: "date", sortable: true },
@@ -225,6 +234,7 @@ export const adjustingConfig: ModuleConfig = {
         { key: "deskripsi", label: "Keterangan", type: "string" },
         { key: "debit_jurnalumum", label: "Debit", type: "currency", sortable: true },
         { key: "kredit_jurnalumum", label: "Kredit", type: "currency", sortable: true },
+        { key: "sumber_proses", label: "Asal", type: "badge", badgeMap: BADGE_SUMBER_PROSES },
         { key: "opr", label: "Operator", type: "string", hidden: true },
     ],
 }

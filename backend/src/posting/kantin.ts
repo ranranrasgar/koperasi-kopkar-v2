@@ -91,7 +91,7 @@ export async function tutupSesi(db: Db, i: { sesiId: number; oprId: number; opr:
         const akun = await akunBersama(db, 'Selisih Kas Kantin', '5.1.00.00', 96, 'D');
         const n = fromUnits(round2(selisih < 0n ? -selisih : selisih));
         await postJournal(db, {
-            nomorBukti: `KTS-${yymm(i.tanggal)}-${i.sesiId}`, tanggal: tgl(i.tanggal), opr: i.opr, sumberTipe: 'kantin_sesi', sumberId: i.sesiId,
+            nomorBukti: `KTS-${yymm(i.tanggal)}-${i.sesiId}`, tanggal: tgl(i.tanggal), opr: i.opr, sumberTipe: 'kantin_sesi', sumberId: i.sesiId, sumberProses: 'sistem_online',
             deskripsi: `Selisih kas ${selisih < 0n ? 'kurang' : 'lebih'} tutup kasir ${u.nama} (${i.opr})`,
             lines: selisih < 0n ? [{ kodePerkiraan: akun, debit: n }, { kodePerkiraan: u.kas!, kredit: n }] : [{ kodePerkiraan: u.kas!, debit: n }, { kodePerkiraan: akun, kredit: n }],
         });
@@ -403,14 +403,15 @@ async function jual(db: Db, i: JualInput, bayar: Bayar): Promise<HasilJual> {
         }
     }
 
+    const sumberProses = (i.oprId === null || i.pesananId) ? 'sistem_online' : 'manual';
     const ket = `Penjualan ${u.nama} ${no}${namaAnggota ? ` a/n ${namaAnggota}` : ''}`;
     if (sukarela) {
         // Pengambilan sukarela sebesar total belanja; jurnalnya bagian dari jurnal nota di bawah (debit Simpanan Sukarela).
         const urut = Number((await db.query("SELECT nextval('seq_simpanan_urut') v")).rows[0].v);
         const s = await db.query<{ id: string }>(`INSERT INTO simpanan (urut, no_bukti, jenis_simpanan, kode_agt, tgl_transaksi, jam_transaksi, deskripsi, persen_laba,
-                rp_setoran, rp_pengambilan, rp_saldo, opr, anggota_id, jenis_simpanan_id, kas_perkiraan_id)
-            SELECT $1, $2, '03', a.kode_agt, $3, LOCALTIME(0), $4, $5, 0, $6, $7, $8, a.id, $9, NULL FROM anggota a WHERE a.id = $10 RETURNING id`,
-            [urut, no, tanggal, `Belanja ${u.nama} ${no}`.slice(0, 255), sukarela.persen, fromUnits(total), fromUnits(saldoBaru!), i.opr, sukarela.jenisId, anggotaId]);
+                rp_setoran, rp_pengambilan, rp_saldo, opr, anggota_id, jenis_simpanan_id, kas_perkiraan_id, sumber_proses)
+            SELECT $1, $2, '03', a.kode_agt, $3, LOCALTIME(0), $4, $5, 0, $6, $7, $8, a.id, $9, NULL, $11 FROM anggota a WHERE a.id = $10 RETURNING id`,
+            [urut, no, tanggal, `Belanja ${u.nama} ${no}`.slice(0, 255), sukarela.persen, fromUnits(total), fromUnits(saldoBaru!), i.opr, sukarela.jenisId, anggotaId, sumberProses]);
         await db.query('UPDATE kantin_penjualan SET simpanan_id = $1 WHERE id = $2', [s.rows[0].id, id]);
     }
     // Sisi debit: kas (tunai milik), Simpanan Sukarela (sukarela), atau piutang tenant (tunai tenant, sebesar bagi hasil).
@@ -427,7 +428,7 @@ async function jual(db: Db, i: JualInput, bayar: Bayar): Promise<HasilJual> {
         d(u.piutang!, bagi); k(u.pendapatan!, bagi);
     }
     if (lines.some((l) => toUnits(l.debit ?? l.kredit ?? 0) !== 0n))
-        await postJournal(db, { nomorBukti: no, tanggal, deskripsi: ket, opr: i.opr, sumberTipe: 'kantin_jual', sumberId: id, lines });
+        await postJournal(db, { nomorBukti: no, tanggal, deskripsi: ket, opr: i.opr, sumberTipe: 'kantin_jual', sumberId: id, sumberProses, lines });
     return {
         id, noBukti: no, total: fromUnits(total), kembalian: terima === null ? '0' : fromUnits(terima - total), ulang: false,
         ...(sukarela ? { anggotaId: Number(anggotaId), namaAnggota, saldoSukarela: fromUnits(saldoBaru!) } : {}),

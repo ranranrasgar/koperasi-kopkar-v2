@@ -3,11 +3,13 @@
 import type { TombolCetakBukti } from "@/lib/kwitansi-tipe"
 import { revalidatePath } from "next/cache"
 import { setorSimpanan, ambilSimpanan } from "@kopkar/backend/src/posting/simpanan.ts"
+import { hitungJadwalAnuitas } from "@kopkar/backend/src/posting/anuitas.ts"
+import { hitungPelunasanDipercepat, lunasiDipercepat, ubahStatusRoya } from "@kopkar/backend/src/posting/pelunasan-dipercepat.ts"
 import { cairkanPinjaman, bayarAngsuran, rencanaAngsuran } from "@kopkar/backend/src/posting/pinjaman.ts"
 import { bacaQr } from "@kopkar/backend/src/anggota/qr.ts"
 import { akunDetail } from "@/lib/queries/akuntansi"
 import { hapusCacheAudit } from "@/lib/queries/audit"
-import { batalBukti, batalPinjaman, buatJurnalSusulan, rancangJurnalSusulan, type RancanganJurnal } from "@kopkar/backend/src/posting/koreksi.ts"
+import { batalBukti, batalPinjaman, buatJurnalSusulan, cekBatalLintasBulan, rancangJurnalSusulan, type RancanganJurnal } from "@kopkar/backend/src/posting/koreksi.ts"
 import { hapusTitipan, postingTitipan, tambahTitipan } from "@kopkar/backend/src/posting/titipan.ts"
 import { cairkanKpr, bayarAngsuranKpr } from "@kopkar/backend/src/posting/kpr.ts"
 import { kirimInfoPencairan } from "@kopkar/backend/src/anggota/info-pinjaman.ts"
@@ -195,11 +197,23 @@ export async function pratinjauPinjamanAction(p: { kodeKredit: string; tglPinjam
             "SELECT bunga_kredit::text, bunga_per, persen_adm::text, persen_provisi::text, jatuh_tempo, mak_cicilan FROM jenis_kredit WHERE kode_kredit = $1", [p.kodeKredit])
         if (!jk) return null
         const t: Terms = { pokok: toUnits(p.pokok), persenBunga: persenToMicro(persenBunga || jk.bunga_kredit),
-            perAngsuran: jk.bunga_per.toUpperCase() === "PER ANGSURAN", lama: p.lama,
+            perAngsuran: jk.bunga_per.toUpperCase() === "PER ANGSURAN" || jk.bunga_per.toUpperCase() === "ANUITAS", lama: p.lama,
             persenAdm: persenToMicro(jk.persen_adm), persenProvisi: persenToMicro(jk.persen_provisi) }
+        if (jk.bunga_per.toUpperCase() === "ANUITAS") {
+            const j = hitungJadwalAnuitas(Number(p.pokok), Number(persenBunga || jk.bunga_kredit), p.lama)
+            const baris: Jadwal[] = j.baris.map((b) => ({
+                ke: b.ke,
+                tanggal: jatuhTempo(p.tglPinjaman, jk.jatuh_tempo, b.ke),
+                pokok: b.pokok,
+                jasa: b.jasa,
+                adm: 0,
+                provisi: 0,
+            }))
+            return { jasaTotal: j.totalJasa, adm: rp(rpAdm(t)), provisi: rp(rpProvisi(t)), makCicilan: jk.mak_cicilan, jadwal: baris, anuitas: true }
+        }
         const baris: Jadwal[] = jadwal(t).map((c) => ({ ke: c.ke, tanggal: jatuhTempo(p.tglPinjaman, jk.jatuh_tempo, c.ke),
             pokok: rp(c.pokok), jasa: rp(c.jasa), adm: rp(c.adm), provisi: rp(c.provisi) }))
-        return { jasaTotal: rp(jasaTotal(t)), adm: rp(rpAdm(t)), provisi: rp(rpProvisi(t)), makCicilan: jk.mak_cicilan, jadwal: baris }
+        return { jasaTotal: rp(jasaTotal(t)), adm: rp(rpAdm(t)), provisi: rp(rpProvisi(t)), makCicilan: jk.mak_cicilan, jadwal: baris, anuitas: false }
     } catch {
         return null
     }
@@ -208,23 +222,48 @@ export async function pratinjauPinjamanAction(p: { kodeKredit: string; tglPinjam
 export async function cairkanPinjamanAction(_: Hasil, f: FormData): Promise<Hasil> {
     return posting([MENU.cairKoperasi, MENU.cairBank], null, async (o) => {
         const opr = o.nama
-        const [jk] = await query<{ group_pinjaman: string; bunga_kredit: string }>("SELECT group_pinjaman, bunga_kredit::text FROM jenis_kredit WHERE kode_kredit = $1", [teks(f, "kodeKredit")])
+        const [jk] = await query<{ group_pinjaman: string; bunga_kredit: string; bunga_per: string; persen_adm: string; pakai_agunan: boolean }>(
+            "SELECT group_pinjaman, bunga_kredit::text, bunga_per, COALESCE(persen_adm, 0)::text AS persen_adm, COALESCE(pakai_agunan, false) AS pakai_agunan FROM jenis_kredit WHERE kode_kredit = $1",
+            [teks(f, "kodeKredit")])
         if (!jk) throw new InputSalah("Jenis kredit tidak ada")
         // Bunga hanya bisa diubah admin/superadmin: dari operator lain, isian yang berbeda dari bunga jenis kredit ditolak (bukan diam-diam diabaikan).
         const bungaIsian = uangOpsional(f, "persenBunga", "Persen bunga")
         if (bungaIsian !== undefined && !bolehUbahBunga(o) && Number(bungaIsian) !== Number(jk.bunga_kredit)) throw new InputSalah("Bunga hanya bisa diubah oleh admin atau superadmin")
         if (!MENU_CAIR_GRUP[jk.group_pinjaman]) throw new InputSalah(`Jenis kredit grup ${jk.group_pinjaman} dicairkan lewat form KPR`)
         wajibAksi(o, [MENU_CAIR_GRUP[jk.group_pinjaman]], "tambah")
+
+        const pengajuanIdRaw = Number(f.get("pengajuanId") || 0)
+        const pengajuanId = Number.isInteger(pengajuanIdRaw) && pengajuanIdRaw > 0 ? pengajuanIdRaw : undefined
+        let apht: { noApht: string; tglApht: string; notaris: string; biayaPengikatan: number; premiAsuransi: number } | undefined
+        if (jk.pakai_agunan) {
+            if (f.get("aphtTerikat") !== "1") throw new InputSalah("Centang konfirmasi pengikatan APHT/Notaris & Asuransi sebelum pencairan")
+            const noApht = teks(f, "noApht")
+            const tglApht = String(f.get("tglApht") ?? "").trim()
+            if (!TANGGAL.test(tglApht)) throw new InputSalah("Tanggal APHT wajib diisi")
+            const notaris = teks(f, "notaris")
+            const biayaPengikatan = Number(uangOpsional(f, "biayaPengikatan", "Biaya APHT/Notaris") ?? "0")
+            const premiAsuransi = Number(uangOpsional(f, "premiAsuransi", "Premi Asuransi") ?? "0")
+            apht = { noApht, tglApht, notaris, biayaPengikatan, premiAsuransi }
+        }
+
+        const pokokStr = uang(f, "pokok", "Pokok pinjaman")
         const r = await tx((db) => cairkanPinjaman(db, {
             kodeAgt: teks(f, "kodeAgt"), kodeKredit: teks(f, "kodeKredit"), tglPinjaman: tanggal(f),
-            pokok: uang(f, "pokok", "Pokok pinjaman"), lama: bulat(f, "lama", "Lama angsuran"), kasPerkiraanId: teks(f, "kas"), opr,
+            pokok: pokokStr, lama: bulat(f, "lama", "Lama angsuran"), kasPerkiraanId: teks(f, "kas"), opr,
             persenBunga: bolehUbahBunga(o) ? bungaIsian : undefined, keterangan: teks(f, "keterangan", false).slice(0, 255),
+            pengajuanId, apht,
         }))
         // Kabari anggota: notifikasi di aplikasi dan email berisi informasi kredit, jadwal angsuran, dan PDF-nya. Mode uji tidak menyimpan
         // apa pun, jadi tidak mengirim; kegagalan kirim tidak membatalkan pencairan yang sudah tersimpan.
         const kabar = await kabariAnggota(r.noPinjaman)
+        const isAnuitas = jk.bunga_per.toUpperCase() === "ANUITAS"
+        const admRp = isAnuitas ? Math.round((Number(pokokStr) * Number(jk.persen_adm)) / 100) : 0
         return { ok: true, pesan: `Pinjaman ${r.noPinjaman} dicairkan${kabar}`,
-            rincian: { "No. Pinjaman": r.noPinjaman, "Total jasa": rp(r.jasaTotal) },
+            rincian: {
+                "No. Pinjaman": r.noPinjaman,
+                "Total jasa": rp(r.jasaTotal),
+                ...(admRp > 0 ? { "Adm (dipotong saat cair)": admRp, "Dana bersih ditransfer": Number(pokokStr) - admRp } : {}),
+            },
             cetak: [{ label: "Cetak Bukti Pencairan", jenis: "pencairan", no: r.noPinjaman }, { label: "Cetak Buku Pinjaman", jenis: "buku", no: r.noPinjaman }],
             jadwal: r.jadwal.map((j) => ({ ke: j.ke, tanggal: j.tanggal, pokok: rp(j.pokok), jasa: rp(j.jasa), adm: 0, provisi: 0 })) }
     })
@@ -270,6 +309,73 @@ export async function bayarAngsuranAction(_: Hasil, f: FormData): Promise<Hasil>
                 "Total": rp(total), "Sisa pokok": rp(r.sisaPokok), ...(jk?.group_pinjaman === "KOPERASI" && !r.lunas && toUnits(r.sisaJasa) > 0n ? { "Sisa jasa": rp(r.sisaJasa) } : {}) },
             cetak: [{ label: "Cetak Kwitansi", jenis: "angsuran", no: r.noBukti }] }
     })
+}
+
+export async function hitungPelunasanDipercepatAction(noPinjaman: string, tglLunas: string) {
+    const o = await wajibLogin()
+    if (!punyaIzin(o.izin, [MENU.angsurKoperasi, MENU.angsurBank])) return null
+    if (!TANGGAL.test(tglLunas)) return null
+    try {
+        return await hitungPelunasanDipercepat(pool, noPinjaman, tglLunas)
+    } catch {
+        return null
+    }
+}
+
+export async function lunasiDipercepatAction(_: Hasil, f: FormData): Promise<Hasil> {
+    return posting([MENU.angsurKoperasi, MENU.angsurBank], null, async (o) => {
+        const noPinjaman = teks(f, "noPinjaman")
+        const [jk] = await query<{ group_pinjaman: string }>(
+            "SELECT jk.group_pinjaman FROM pinjaman_tunai p JOIN jenis_kredit jk ON jk.id = p.jenis_kredit_id WHERE p.no_pinjaman = $1",
+            [noPinjaman],
+        )
+        if (jk) wajibAksi(o, [MENU_ANGSUR_GRUP[jk.group_pinjaman] ?? MENU.angsurKoperasi], "tambah")
+        const jasaBerjalan = Number(uangOpsional(f, "jasaBerjalan", "Jasa berjalan") ?? "0")
+        const biayaRoya = Number(uangOpsional(f, "biayaRoya", "Biaya roya") ?? "0")
+        const r = await tx((db) => lunasiDipercepat(db, {
+            noPinjaman,
+            tanggal: tanggal(f),
+            kasPerkiraanId: teks(f, "kas"),
+            opr: o.nama,
+            jasaBerjalan,
+            biayaRoya,
+        }))
+        revalidatePath(`/dashboard/loans/${encodeURIComponent(noPinjaman)}`)
+        return {
+            ok: true,
+            pesan: `Pelunasan dipercepat tercatat dengan nomor ${r.noBukti} (LUNAS, tanpa penalti)`,
+            rincian: {
+                "No. Bukti": r.noBukti,
+                "Sisa Pokok": r.sisaPokok,
+                "Jasa Berjalan": r.jasaBerjalan,
+                "Penalti": 0,
+                "Total Dibayar": r.totalBayar,
+            },
+            cetak: [{ label: "Cetak Kwitansi", jenis: "angsuran", no: r.noBukti }],
+        }
+    })
+}
+
+export async function ubahStatusRoyaAction(
+    noPinjaman: string,
+    pinjamanTunaiId: number,
+    statusRoya: "terikat" | "proses_roya" | "selesai",
+    tglRoya: string | null,
+    biayaRoya: number,
+): Promise<Hasil> {
+    try {
+        const o = await operatorAktif([MENU.angsurKoperasi, MENU.angsurBank])
+        wajibAksi(o, [MENU.angsurKoperasi, MENU.angsurBank], "ubah")
+        if (tglRoya && !TANGGAL.test(tglRoya)) throw new InputSalah("Tanggal roya tidak valid")
+        await tx((db) => ubahStatusRoya(db, pinjamanTunaiId, statusRoya, tglRoya, biayaRoya))
+        await catatAksi(MENU.angsurKoperasi, `Update status roya ${noPinjaman} -> ${statusRoya}`, o)
+        if (await modeUji()) return { ok: true, pesan: `MODE UJI: status roya ${statusRoya} diperiksa` }
+        revalidatePath(`/dashboard/loans/${encodeURIComponent(noPinjaman)}`)
+        return { ok: true, pesan: `Status roya agunan diperbarui menjadi ${statusRoya.replace("_", " ")}` }
+    } catch (e) {
+        if (!(e instanceof GalatSesi) && !(e instanceof InputSalah)) console.error("ubah status roya gagal:", e)
+        return { ok: false, error: e instanceof Error ? e.message : "Gagal memperbarui status roya" }
+    }
 }
 
 // ---------- KPR ----------
@@ -466,6 +572,16 @@ export async function batalPinjamanAction(noPinjaman: string, alasan: string): P
         hapusCacheAudit()
         return { ok: true, pesan: `Pinjaman ${noPinjaman} dibatalkan: ${r.angsuran.length} angsuran dan pencairannya (pembalik ${r.pencairan})` }
     })
+}
+
+/** Cek peringatan apakah bukti asal bertanggal bulan berbeda pada tahun berjalan; hanya membaca. */
+export async function cekBatalLintasBulanAction(noBukti: string): Promise<{ tanggalAsal: string } | null> {
+    try {
+        await operatorAktif([MENU.batalTransaksi])
+        return await cekBatalLintasBulan(pool, noBukti, hariIni())
+    } catch {
+        return null
+    }
 }
 
 /** Pratinjau jurnal susulan; hanya membaca. */

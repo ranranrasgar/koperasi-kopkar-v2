@@ -15,9 +15,11 @@ import { dataCetakAction } from "@/app/actions/cetak"
 import { bukaCetak, tabelHtml, type KolomTabel } from "@/lib/cetak-klien"
 import { unduhExcel } from "@/lib/ekspor-excel"
 import { beriTahu } from "@/components/ui/Tanya"
+import { BadgeSumberProses } from "@/components/transaksi/BadgeSumberProses"
+import { FILTER_SUMBER_PROSES, labelSumberProses } from "@kopkar/backend/src/posting/sumber-proses.ts"
 
 interface Row {
-    tgl_pinjaman: string; no_pinjaman: string; kode_agt: string; nik: string | null; nama: string; bank_no_rek: string | null; bank_atas_nama: string | null; kode_kredit: string | null; opr: string | null
+    tgl_pinjaman: string; no_pinjaman: string; kode_agt: string; nik: string | null; nama: string; bank_no_rek: string | null; bank_atas_nama: string | null; kode_kredit: string | null; opr: string | null; sumber_proses: string
     rp_pinjaman_pokok: number; uang_muka: number; rp_provisi: number; rp_adm: number; temp_total_plafond: number; temp_total_jasa: number
     temp_angs_per_bulan: number; angs_pokok: number; angs_jasa: number; lama_angsuran: number; jml_cicilan: number; sisa_cicilan: number
     jml_tunggakan: number | null; bayar_pokok: number; bayar_bunga: number; total_bayar: number; sisa_pokok: number
@@ -56,10 +58,11 @@ const KOLOM: Kolom[] = [
     { judul: "Tunggak", urut: "jml_tunggakan", tengah: true, tebal: true, warna: "text-error", teks: (r) => String(r.jml_tunggakan ?? 0) },
     { judul: "Jatuh Tempo", urut: "jatuh_tempo", teks: (r) => (r.jatuh_tempo ? formatTanggal(r.jatuh_tempo) : "") },
     { judul: "#Opr", urut: "opr", teks: (r) => r.opr ?? "" },
+    { judul: "Asal", urut: "sumber_proses", tengah: true, teks: (r) => labelSumberProses(r.sumber_proses) },
 ]
 
 export interface LoansFilter {
-    keyword: string; aktif: string; grup: string; kredit: string; lunas: number; bulan: string; tahun: string
+    keyword: string; aktif: string; grup: string; kredit: string; lunas: number; bulan: string; tahun: string; asal: string
 }
 
 interface LoansDashboardProps {
@@ -88,6 +91,7 @@ export function LoansDashboard({ data, filter, jenisKredit, daftarTahun }: Loans
     const [statusLunas, setStatusLunas] = useState<number>(filter.lunas)
     const [bulan, setBulan] = useState<string>(filter.bulan)
     const [tahun, setTahun] = useState<string>(filter.tahun)
+    const [asal, setAsal] = useState<string>(filter.asal)
 
     const { page, pageSize, totalPages, total: totalRecords } = data
     const rows = data.items
@@ -99,7 +103,7 @@ export function LoansDashboard({ data, filter, jenisKredit, daftarTahun }: Loans
     const go = (p: number, baris = pageSize >= MAKS_SEMUA ? "semua" : String(pageSize), urut: { kolom: string; arah: string } | null = null) => {
         const q = new URLSearchParams({
             page: String(p), keyword, aktif: isAktif, grup: selectedGroupPinjaman,
-            kredit: selectedKredit, lunas: String(statusLunas), bulan, tahun, pageSize: baris,
+            kredit: selectedKredit, lunas: String(statusLunas), bulan, tahun, asal, pageSize: baris,
         })
         // Urutan kolom dipertahankan saat pindah halaman, mengganti filter, atau mengubah jumlah baris.
         const kolom = urut ? urut.kolom : urutKolom, arah = urut ? urut.arah : urutArah
@@ -142,7 +146,9 @@ export function LoansDashboard({ data, filter, jenisKredit, daftarTahun }: Loans
         const jml = (k: Kolom) => formatAngka(items.reduce((t, x) => t + (k.jumlah ? Number(k.jumlah(x)) || 0 : 0), 0))
         const total = kolomTampil.map((k) => (k.judul === "Nama Anggota" ? `Total (${items.length.toLocaleString("id-ID")} pinjaman)` : k.jumlah ? jml(k) : ""))
         const subjudul = [`Grup ${filter.grup}`, filter.kredit !== "All" ? `Jenis ${filter.kredit}` : "",  filter.aktif === "T" ? "Anggota non-aktif" : filter.aktif === "S" ? "Semua anggota" : "Anggota aktif",
-            statusLunasOptions[filter.lunas] && filter.lunas ? `Status ${statusLunasOptions[filter.lunas]}` : "", filter.bulan ? `Bulan ${BULAN[Number(filter.bulan) - 1]}` : "", filter.tahun ? `Tahun ${filter.tahun}` : "", filter.keyword ? `Pencarian: ${filter.keyword}` : ""].filter(Boolean).join(" · ")
+            statusLunasOptions[filter.lunas] && filter.lunas ? `Status ${statusLunasOptions[filter.lunas]}` : "", filter.bulan ? `Bulan ${BULAN[Number(filter.bulan) - 1]}` : "", filter.tahun ? `Tahun ${filter.tahun}` : "",
+            filter.asal ? `Asal ${FILTER_SUMBER_PROSES.find((o) => o.value === filter.asal)?.label ?? labelSumberProses(filter.asal)}` : "",
+            filter.keyword ? `Pencarian: ${filter.keyword}` : ""].filter(Boolean).join(" · ")
         return { kolom, baris, total, subjudul, jumlah: r.total }
     }
     const handlePrint = async () => {
@@ -225,6 +231,10 @@ export function LoansDashboard({ data, filter, jenisKredit, daftarTahun }: Loans
                             <option value="T">Anggota Non-aktif</option>
                             <option value="S">Semua Anggota</option>
                         </select>
+                        <select className="h-9 border border-outline-variant rounded-md px-3 py-0 text-sm bg-background text-on-surface focus:outline-none focus:ring-1 focus:ring-primary" value={asal} onChange={(e) => setAsal(e.target.value)} aria-label="Asal posting">
+                            <option value="">Semua Asal</option>
+                            {FILTER_SUMBER_PROSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </select>
                         <button type="submit" disabled={isLoading}
                             className="flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-70">
                             <span className={`material-symbols-outlined text-[18px] ${isLoading ? "animate-spin" : ""}`}>{isLoading ? "refresh" : "filter_alt"}</span>
@@ -284,6 +294,8 @@ export function LoansDashboard({ data, filter, jenisKredit, daftarTahun }: Loans
                                                                 className="text-primary underline-offset-2 hover:underline">{row.no_pinjaman}</Link>
                                                             : k.judul === "Nama Anggota"
                                                             ? <>{row.nama}<div className="text-[11px] font-normal text-on-surface-variant mt-0.5 font-mono">{row.kode_agt}</div></>
+                                                            : k.judul === "Asal"
+                                                            ? <BadgeSumberProses kode={row.sumber_proses} />
                                                             : k.teks(row)}
                                                     </td>
                                                 ))}

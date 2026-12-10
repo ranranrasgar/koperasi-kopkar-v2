@@ -35,3 +35,11 @@ Karena dihitung dari angsuran berikutnya, angka potongan seorang anggota otomati
 Halaman detail satu periode di **Generate & Posting** dan cetakannya memakai kolom yang sama dengan sistem desktop: KPK, Nama, CB (cara bayar, selalu P), Accrek, Namarek, Bank, Kota, Pokok, Wajib, Sukarela, Koperasi, Bank, Kpr, Adm Bank, Total, dan Keterangan. Klik nama untuk mengubah nominal. **Total** tidak termasuk Pokok, karena simpanan pokok diposting terpisah bila bagiannya dicentang. **Ekspor** tetap berupa file potongan untuk bank.
 
 Di halaman detail periode, saring tabel dengan pencarian (kode, KPK, nama), **Staff**, dan **Tampilkan**: *Semua Anggota*, *Hanya yang dipotong*, atau *Hanya tidak dipotong*. **Cetak** dan **Ekspor** mengikuti filter yang sedang aktif. Pilih **Hanya yang dipotong** sebelum mengekspor file untuk bank, karena *Semua Anggota* ikut memuat anggota yang tidak dipotong.
+
+### Peringatan pra-posting & pengaman potong ganda
+
+Sebelum melakukan **Posting**, perhatikan panel peringatan otomatis di halaman detail periode:
+
+- **Pinjaman bank penuh tenor masih bersaldo:** menampilkan pinjaman grup `BANK / PIHAK LAIN` yang hitungan cicilannya baru saja penuh dalam 2 bulan terakhir, tetapi sisa pokoknya masih di atas Rp 100. Pastikan sisa resmi ke bank agar tidak terlewat dari pemotongan gaji berikutnya.
+- **Pinjaman sudah dibayar di bulan sama:** menampilkan pinjaman di draf potongan yang ternyata sudah punya bukti angsuran manual di bulan periode berjalan, supaya tidak terpotong ganda.
+- Saat **Posting** dijalankan, angsuran yang cicilannya ternyata sudah melampaui `angsuran_ke` di draf otomatis **dilewati** dan dilaporkan (tidak menggagalkan posting seluruh bagian).

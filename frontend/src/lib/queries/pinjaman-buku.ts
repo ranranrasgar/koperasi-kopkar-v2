@@ -4,7 +4,7 @@ import { isTanggal, paged, sp, type SearchParams } from "@/lib/list"
 import { KOLOM_HALAMAN_BUKU, sqlBukuPinjaman } from "./pinjaman-buku-sql"
 
 const filter = (s: SearchParams, grupBoleh: string[]) => ({
-    grupBoleh, grup: sp(s, "grup"), kredit: sp(s, "kredit"), cari: sp(s, "search").trim(),
+    grupBoleh, grup: sp(s, "grup"), kredit: sp(s, "kredit"), cari: sp(s, "search").trim(), asal: sp(s, "asal"),
     dari: isTanggal(sp(s, "dari")) ? sp(s, "dari") : "", sampai: isTanggal(sp(s, "sampai")) ? sp(s, "sampai") : "",
 })
 

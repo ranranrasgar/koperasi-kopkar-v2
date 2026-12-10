@@ -86,7 +86,11 @@ export async function postingPotonganAction(_: Hasil, f: FormData): Promise<Hasi
         const bagian = f.getAll("bagian").map(String).filter((b): b is Bagian => (BAGIAN as readonly string[]).includes(b))
         if (bagian.length === 0) throw new InputSalah("Centang minimal satu bagian yang akan diposting")
         const r = await tx((db) => postingPotongan(db, { periode: p, tanggal, kasPerkiraanId: kas, opr, bagian }))
-        return { ok: true, pesan: `Potongan ${p}: ${r.bagian.map((b) => NAMA_BAGIAN[b.bagian]).join(", ")} diposting${r.selesai ? ". Semua bagian selesai." : ""}`,
-            rincian: Object.fromEntries(r.bagian.map((b) => [NAMA_BAGIAN[b.bagian], `${b.transaksi} transaksi`])) }
+        const lewatInfo = r.dilewati?.length ? ` (${r.dilewati.length} pinjaman sudah dibayar sebelumnya dilewati)` : ""
+        return { ok: true, pesan: `Potongan ${p}: ${r.bagian.map((b) => NAMA_BAGIAN[b.bagian]).join(", ")} diposting${lewatInfo}${r.selesai ? ". Semua bagian selesai." : ""}`,
+            rincian: {
+                ...Object.fromEntries(r.bagian.map((b) => [NAMA_BAGIAN[b.bagian], `${b.transaksi} transaksi`])),
+                ...(r.dilewati?.length ? { "Dilewati (sudah bayar)": `${r.dilewati.length} pinjaman (${r.dilewati.slice(0, 5).map((d) => d.noPinjaman).join(", ")}${r.dilewati.length > 5 ? ", ..." : ""})` } : {}),
+            } }
     })
 }

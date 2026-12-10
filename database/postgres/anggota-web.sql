@@ -738,3 +738,84 @@ ALTER TABLE app_user ADD COLUMN IF NOT EXISTS pwa_terpasang boolean NOT NULL DEF
 ALTER TABLE app_user ADD COLUMN IF NOT EXISTS pwa_terpasang_pada timestamptz;
 ALTER TABLE app_user ADD COLUMN IF NOT EXISTS pwa_terakhir timestamptz;
 ALTER TABLE app_user ADD COLUMN IF NOT EXISTS pwa_perangkat varchar(60);
+
+-- Pinjaman Multiguna Beragunan ("MJS Sejahtera", docs/prd-pinjaman-multiguna-beragunan.md).
+ALTER TABLE jenis_kredit ADD COLUMN IF NOT EXISTS pakai_agunan boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS pinjaman_agunan (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    pengajuan_id bigint REFERENCES pengajuan_pinjaman(id) ON DELETE CASCADE,
+    pinjaman_tunai_id bigint REFERENCES pinjaman_tunai(id) ON DELETE SET NULL,
+    tujuan varchar(40),                              -- renovasi | usaha | keluarga
+    rencana_penggunaan text,
+    penghasilan_bersih numeric(20,4) NOT NULL DEFAULT 0,
+    kewajiban_lain numeric(20,4) NOT NULL DEFAULT 0,
+    dsr_persen numeric(6,2),
+    jenis_sertifikat varchar(10),                    -- SHM | SHGB
+    no_sertifikat varchar(60),
+    atas_nama varchar(100),
+    hubungan_pemilik varchar(40),                    -- anggota | pasangan
+    shgb_berlaku_sampai date,
+    alamat_agunan varchar(255),
+    luas_tanah numeric(12,2),
+    luas_bangunan numeric(12,2),
+    nilai_pasar numeric(20,4),
+    nilai_maks_ltv numeric(20,4),
+    penilai varchar(50),
+    tgl_penilaian date,
+    tahap varchar(20) NOT NULL DEFAULT 'verifikasi'
+        CHECK (tahap IN ('verifikasi', 'appraisal', 'pengikatan', 'siap_cair', 'cair', 'ditolak')),
+    no_apht varchar(60),
+    tgl_apht date,
+    notaris varchar(100),
+    biaya_pengikatan numeric(20,4) NOT NULL DEFAULT 0,
+    premi_asuransi numeric(20,4) NOT NULL DEFAULT 0,
+    status_roya varchar(20) NOT NULL DEFAULT 'terikat'
+        CHECK (status_roya IN ('terikat', 'proses_roya', 'selesai')),
+    tgl_roya date,
+    biaya_roya numeric(20,4) NOT NULL DEFAULT 0,
+    catatan_analis text,
+    dibuat_pada timestamptz NOT NULL DEFAULT now(),
+    diubah_pada timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_pinjaman_agunan_pengajuan ON pinjaman_agunan (pengajuan_id) WHERE pengajuan_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_pinjaman_agunan_tunai ON pinjaman_agunan (pinjaman_tunai_id) WHERE pinjaman_tunai_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS pinjaman_dokumen (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    pengajuan_id bigint NOT NULL REFERENCES pengajuan_pinjaman(id) ON DELETE CASCADE,
+    jenis_dokumen varchar(30) NOT NULL,              -- ktp | kk_nikah | slip_gaji | rab_usaha | sertifikat | foto_agunan | apht
+    nama_file varchar(150) NOT NULL,
+    path_disk varchar(255) NOT NULL,
+    ukuran_byte bigint NOT NULL DEFAULT 0,
+    diunggah_pada timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_pinjaman_dokumen_pengajuan ON pinjaman_dokumen (pengajuan_id);
+
+-- Seed produk Pinjaman Multiguna Beragunan ("MJS Sejahtera") untuk Non Staff (C37) & Staff (C38).
+-- Idempotent (hanya disisipkan bila kode_kredit belum ada, sehingga ubahan admin tidak tertimpa).
+INSERT INTO jenis_kredit (
+    kode_kredit, nama_kredit, group_pinjaman, jenis_pinjaman, bunga_per, bunga_kredit,
+    persen_adm, persen_provisi, persen_denda, mak_cicilan, jatuh_tempo, hide,
+    pakai_adm, pakai_denda, pakai_um, kunci_jika_melebihi_grade, kunci_hanya_untuk_staff,
+    kunci_jika_sisa, hitung_shu, maks_plafond, min_plafond, pakai_agunan,
+    coa_kredit_id, coa_kredit, coa_jasa_id, coa_jasa, coa_adm_id, coa_adm, coa_provisi_id, coa_provisi,
+    type_angsuran
+)
+SELECT v.kode_kredit, v.nama_kredit, 'KOPERASI', 'Pinjaman Uang', 'ANUITAS', 1.000000,
+       1.000000, 0.000000, 0.000000, 60, 10, false,
+       1, 0, 0, 0, v.staff,
+       1, 1, 100000000.00, 50000000.00, true,
+       ref.coa_kredit_id, ref.coa_kredit, ref.coa_jasa_id, ref.coa_jasa, ref.coa_adm_id, ref.coa_adm, ref.coa_provisi_id, ref.coa_provisi,
+       'BULANAN'
+FROM (VALUES
+    ('C37', 'MJS Sejahtera Non Staff', 0),
+    ('C38', 'MJS Sejahtera Staff', 1)
+) AS v(kode_kredit, nama_kredit, staff)
+CROSS JOIN (
+    SELECT coa_kredit_id, coa_kredit, coa_jasa_id, coa_jasa, coa_adm_id, coa_adm, coa_provisi_id, coa_provisi
+    FROM jenis_kredit
+    WHERE kode_kredit = 'C01'
+    LIMIT 1
+) AS ref
+WHERE NOT EXISTS (SELECT 1 FROM jenis_kredit jk WHERE jk.kode_kredit = v.kode_kredit);

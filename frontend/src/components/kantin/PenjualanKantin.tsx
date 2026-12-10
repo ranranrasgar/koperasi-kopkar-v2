@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight, Loader2, XCircle } from "lucide-react"
 import { batalJualAction } from "@/app/actions/kantin"
 import { useBolehAksi } from "@/components/layout/SidebarContext"
 import { FormCard } from "@/components/transaksi/common"
+import { BadgeSumberProses } from "@/components/transaksi/BadgeSumberProses"
 import { Input } from "@/components/ui/input"
 import { beriTahu, tanyaIsian } from "@/components/ui/Tanya"
 import { MENU } from "@/config/akses"
@@ -84,7 +85,12 @@ export function PenjualanKantin({ unit, dari, sampai, nota, rekap, lebihDariSatu
                                         <td className="px-3 py-1.5">{n.anggota ?? <span className="text-muted-foreground">Umum</span>}</td>
                                         <td className="px-3 py-1.5 capitalize">{n.metode}</td>
                                         <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{rp(n.total)}</td>
-                                        <td className="px-3 py-1.5 text-xs">{n.opr}</td>
+                                        <td className="px-3 py-1.5 text-xs">
+                                            <div className="flex items-center gap-1.5">
+                                                <span>{n.opr}</span>
+                                                <BadgeSumberProses kode={n.opr === "anggota" ? "sistem_online" : "manual"} />
+                                            </div>
+                                        </td>
                                         <td className="px-2 text-right">
                                             {bolehBatal && n.status !== "batal" && (unit.peran === "admin" || n.tanggal === hariIni) &&
                                                 <button type="button" title="Batalkan nota" disabled={sibuk} onClick={(e) => { e.stopPropagation(); batal(n) }} className="rounded p-1 text-red-600 hover:bg-red-50 disabled:opacity-40">

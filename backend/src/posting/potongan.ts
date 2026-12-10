@@ -213,7 +213,54 @@ export async function ringkasBagian(db: Pick<Db, 'query'>, periode: string): Pro
 }
 
 export interface PostingPotonganInput { periode: string; tanggal: string; kasPerkiraanId: number | string; opr: string; bagian: Bagian[] }
-export interface RingkasPosting { periode: string; bagian: { bagian: Bagian; transaksi: number }[]; selesai: boolean }
+export interface RingkasPosting {
+    periode: string; bagian: { bagian: Bagian; transaksi: number }[]; selesai: boolean
+    dilewati?: { noPinjaman: string; angsuranKe: number; cicilanSekarang: number }[]
+}
+
+export interface PeringatanPotongan {
+    bankHabisBersaldo: { noPinjaman: string; nama: string; kodeKredit: string; jmlCicilan: number; lamaAngsuran: number; tglAkhirBayar: string; sisa: number }[]
+    sudahBayarBulanIni: { noPinjaman: string; nama: string; grup: string; angsuranKe: number; buktiSudahAda: string; tanggalSudahAda: string; nilaiSudahAda: number }[]
+}
+
+/** Peringatan pra-posting periode: pinjaman bank baru penuh tenor tetapi bersaldo buku, dan pinjaman yang sudah dibayar di bulan sama. */
+export async function peringatanPotongan(db: Pick<Db, 'query'>, periode: string): Promise<PeringatanPotongan> {
+    cekPeriode(periode);
+    const [bankHabisBersaldo, sudahBayarBulanIni] = await Promise.all([
+        db.query<{ noPinjaman: string; nama: string; kodeKredit: string; jmlCicilan: number; lamaAngsuran: number; tglAkhirBayar: string; sisa: number }>(
+            `SELECT p.no_pinjaman AS "noPinjaman", a.nama, p.kode_kredit AS "kodeKredit", p.jml_cicilan AS "jmlCicilan",
+                    p.lama_angsuran AS "lamaAngsuran", p.tgl_akhir_bayar::text AS "tglAkhirBayar",
+                    SUM(r.kredit_pokok - r.debit_pokok)::float8 AS sisa
+               FROM pinjaman_tunai p
+               JOIN jenis_kredit jk ON jk.id = p.jenis_kredit_id AND jk.group_pinjaman = 'BANK / PIHAK LAIN'
+               JOIN anggota a ON a.id = p.anggota_id AND a.aktif
+               JOIN pinjaman_tunai_rincian r ON r.pinjaman_tunai_id = p.id
+              WHERE p.jml_cicilan >= p.lama_angsuran
+                AND p.tgl_akhir_bayar >= ($1 || '-01')::date - INTERVAL '2 months'
+                AND NOT EXISTS (SELECT 1 FROM transaksi_koreksi k WHERE k.aksi = 'batal' AND p.no_pinjaman IN (k.no_bukti, k.no_bukti_pembalik))
+                AND NOT EXISTS (SELECT 1 FROM pinjaman_penutupan t WHERE t.pinjaman_tunai_id = p.id AND t.dibatalkan_pada IS NULL)
+              GROUP BY p.id, a.nama
+             HAVING SUM(r.kredit_pokok - r.debit_pokok) > 100
+              ORDER BY p.tgl_akhir_bayar DESC, a.nama`, [periode]),
+        db.query<{ noPinjaman: string; nama: string; grup: string; angsuranKe: number; buktiSudahAda: string; tanggalSudahAda: string; nilaiSudahAda: number }>(
+            `SELECT x.no_pinjaman AS "noPinjaman", a.nama, x.grup, x.angsuran_ke AS "angsuranKe",
+                    r.no_bukti AS "buktiSudahAda", r.tanggal_angsuran::text AS "tanggalSudahAda",
+                    (r.debit_pokok + r.debit_bunga)::float8 AS "nilaiSudahAda"
+               FROM potongan_gaji_pinjaman x
+               JOIN potongan_gaji p ON p.id = x.potongan_gaji_id AND p.periode = $1
+               JOIN potongan_gaji_anggota g ON g.potongan_gaji_id = p.id AND g.anggota_id = x.anggota_id AND g.dipotong
+               JOIN anggota a ON a.id = x.anggota_id
+               JOIN pinjaman_tunai_rincian r ON r.pinjaman_tunai_id = x.pinjaman_id AND x.jenis = 'tunai'
+              WHERE x.no_bukti IS NULL AND (x.pokok + x.jasa + x.adm + x.provisi) > 0
+                AND NOT EXISTS (SELECT 1 FROM potongan_gaji_posting sp WHERE sp.potongan_gaji_id = p.id
+                                   AND sp.bagian = CASE x.grup WHEN 'KOPERASI' THEN 'koperasi' WHEN 'KPR' THEN 'kpr' ELSE 'bank' END)
+                AND r.angsuran_ke > 0 AND (r.debit_pokok + r.debit_bunga) > 0
+                AND to_char(r.tanggal_angsuran, 'YYYY-MM') = $1
+                AND NOT EXISTS (SELECT 1 FROM transaksi_koreksi k WHERE k.aksi = 'batal' AND r.no_bukti IN (k.no_bukti, k.no_bukti_pembalik))
+              ORDER BY a.nama, x.no_pinjaman`, [periode]),
+    ]);
+    return { bankHabisBersaldo: bankHabisBersaldo.rows, sudahBayarBulanIni: sudahBayarBulanIni.rows };
+}
 
 /**
  * Posting bagian-bagian potongan gaji yang dipilih (seperti tombol Posting di tiap form desktop), dengan tanggal dan akun
@@ -250,6 +297,7 @@ export async function postingPotongan(db: Db, i: PostingPotonganInput): Promise<
           WHERE p.potongan_gaji_id = $1 AND g.dipotong ORDER BY g.nama, g.kode_agt, p.no_pinjaman`, [id])).rows;
 
     const hasil: { bagian: Bagian; transaksi: number; jumlah: bigint }[] = [];
+    const dilewati: { noPinjaman: string; angsuranKe: number; cicilanSekarang: number }[] = [];
     for (const b of BAGIAN.filter((x) => pilih.includes(x))) {
         let transaksi = 0, jumlah = 0n;
         if (b === 'pokok' || b === 'wajib' || b === 'sukarela') {
@@ -258,7 +306,7 @@ export async function postingPotongan(db: Db, i: PostingPotonganInput): Promise<
                 const rp = a[kolom];
                 if (toUnits(rp) <= 0n) continue;
                 const noBukti = (await setorSimpanan(db, { kodeAgt: a.kode_agt, jenisSimpanan: KODE_SIMPANAN[b], tanggal: i.tanggal, jumlah: rp,
-                    kasPerkiraanId: i.kasPerkiraanId, opr: i.opr, deskripsi })).noBukti;
+                    kasPerkiraanId: i.kasPerkiraanId, opr: i.opr, deskripsi, sumberProses: 'sistem_potongan' })).noBukti;
                 await db.query(`UPDATE potongan_gaji_anggota SET bukti_${b} = $2 WHERE id = $1`, [a.id, noBukti]);
                 transaksi++; jumlah += toUnits(rp);
             }
@@ -269,14 +317,23 @@ export async function postingPotongan(db: Db, i: PostingPotonganInput): Promise<
                 if (total === 0n) continue;
                 let noBukti: string;
                 if (p.jenis === 'tunai') {
+                    const cur = (await db.query<{ jml_cicilan: number }>('SELECT jml_cicilan FROM pinjaman_tunai WHERE id = $1', [p.pinjaman_id])).rows[0];
+                    if (cur && cur.jml_cicilan >= p.angsuran_ke) {
+                        dilewati.push({ noPinjaman: p.no_pinjaman, angsuranKe: p.angsuran_ke, cicilanSekarang: cur.jml_cicilan });
+                        continue;
+                    }
                     noBukti = (await bayarAngsuran(db, { noPinjaman: p.no_pinjaman, tanggal: i.tanggal, kasPerkiraanId: i.kasPerkiraanId, opr: i.opr,
-                        angsuranKe: p.angsuran_ke, override: { pokok: p.pokok, jasa: p.jasa, adm: p.adm, provisi: p.provisi } })).noBukti;
+                        angsuranKe: p.angsuran_ke, override: { pokok: p.pokok, jasa: p.jasa, adm: p.adm, provisi: p.provisi }, sumberProses: 'sistem_potongan' })).noBukti;
                 } else {
                     const k = (await db.query<{ jml_cicilan: number }>('SELECT jml_cicilan FROM kpr WHERE id = $1', [p.pinjaman_id])).rows[0];
+                    if (k && k.jml_cicilan >= p.angsuran_ke) {
+                        dilewati.push({ noPinjaman: p.no_pinjaman, angsuranKe: p.angsuran_ke, cicilanSekarang: k.jml_cicilan });
+                        continue;
+                    }
                     if (k?.jml_cicilan + 1 !== p.angsuran_ke)
                         throw new Error(`KPR ${p.no_pinjaman}: angsuran berikutnya ke-${(k?.jml_cicilan ?? 0) + 1}, bukan ke-${p.angsuran_ke}`);
                     noBukti = (await bayarAngsuranKpr(db, { noPinjaman: p.no_pinjaman, tanggal: i.tanggal, kasPerkiraanId: i.kasPerkiraanId, opr: i.opr,
-                        jumlah: p.pokok })).noBukti;
+                        jumlah: p.pokok, sumberProses: 'sistem_potongan' })).noBukti;
                 }
                 await db.query('UPDATE potongan_gaji_pinjaman SET no_bukti = $2 WHERE id = $1', [p.id, noBukti]);
                 transaksi++; jumlah += total;
@@ -294,5 +351,5 @@ export async function postingPotongan(db: Db, i: PostingPotonganInput): Promise<
     await db.query(
         `UPDATE potongan_gaji SET status = $2, tgl_posting = $3, kas_perkiraan_id = $4, diposting_oleh = $5, diposting_pada = now() WHERE id = $1`,
         [id, selesai ? 'diposting' : 'sebagian', i.tanggal, i.kasPerkiraanId, i.opr]);
-    return { periode: i.periode, bagian: hasil.map((h) => ({ bagian: h.bagian, transaksi: h.transaksi })), selesai };
+    return { periode: i.periode, bagian: hasil.map((h) => ({ bagian: h.bagian, transaksi: h.transaksi })), selesai, ...(dilewati.length ? { dilewati } : {}) };
 }

@@ -124,13 +124,16 @@ export async function pengajuanUntukDitinjau(id: number) {
     const [p] = await query<{
         anggota_id: number; kode_agt: string; rp_pinjaman_pokok: number; lama_angsuran: number; persen_bunga: number; keterangan: string | null; status: string
         kd_kredit: string; nama_kredit: string | null; kunci_grade: boolean; maks_plafond: number; min_plafond: number
-        persen_adm: number; persen_provisi: number; per_angsuran: boolean
+        persen_adm: number; persen_provisi: number; per_angsuran: boolean; anuitas: boolean; pakai_agunan: boolean
         /** Akun aplikasi anggota (null bila belum punya), emailnya, dan status verifikasi: ya, belum, atau kosong. */
         akun_id: number | null; email_akun: string | null; status_email: 'ya' | 'belum' | 'kosong'
     } & IdentitasAnggota>(`
         SELECT pp.anggota_id, a.kode_agt, pp.rp_pinjaman_pokok, pp.lama_angsuran, pp.persen_bunga, pp.keterangan, pp.status, pp.kd_kredit, jk.nama_kredit,
                COALESCE(jk.kunci_jika_melebihi_grade = 1, false) AS kunci_grade, COALESCE(jk.maks_plafond, 0) AS maks_plafond, COALESCE(jk.min_plafond, 0) AS min_plafond,
-               COALESCE(pp.persen_adm, 0) AS persen_adm, COALESCE(pp.persen_provisi, 0) AS persen_provisi, upper(COALESCE(jk.bunga_per, '')) = 'PER ANGSURAN' AS per_angsuran,
+               COALESCE(pp.persen_adm, 0) AS persen_adm, COALESCE(pp.persen_provisi, 0) AS persen_provisi,
+               upper(COALESCE(jk.bunga_per, '')) = 'PER ANGSURAN' AS per_angsuran,
+               upper(COALESCE(jk.bunga_per, '')) = 'ANUITAS' AS anuitas,
+               COALESCE(jk.pakai_agunan, false) AS pakai_agunan,
                a.nik, a.jns_kelamin, a.status, a.alamat, a.kota, a.hp, a.telp_rmh, a.bank_nama, a.bank_no_rek, a.bank_atas_nama, a.grade,
                ad.no_ktp_sim AS no_ktp, ad.jabatan, ad.rp_gaji_pokok,
                k.plant, k.deptname, k.sectname, k.joindate::text AS joindate, k.tgl_lahir::text AS tgl_lahir,
@@ -144,4 +147,47 @@ export async function pengajuanUntukDitinjau(id: number) {
           LEFT JOIN LATERAL (SELECT no_ktp_sim, jabatan, rp_gaji_pokok FROM anggota_detail WHERE anggota_id = a.id ORDER BY id DESC LIMIT 1) ad ON true
          WHERE pp.id = $1`, [id])
     return p ?? null
+}
+
+export interface AgunanPengajuan {
+    id: number
+    pengajuan_id: number
+    tujuan: string | null
+    rencana_penggunaan: string | null
+    penghasilan_bersih: number
+    kewajiban_lain: number
+    dsr_persen: number | null
+    jenis_sertifikat: string | null
+    no_sertifikat: string | null
+    atas_nama: string | null
+    hubungan_pemilik: string | null
+    shgb_berlaku_sampai: string | null
+    alamat_agunan: string | null
+    luas_tanah: number | null
+    luas_bangunan: number | null
+    nilai_pasar: number | null
+    nilai_maks_ltv: number | null
+    penilai: string | null
+    tgl_penilaian: string | null
+    tahap: string
+    no_apht: string | null
+    tgl_apht: string | null
+    notaris: string | null
+    biaya_pengikatan: number
+    premi_asuransi: number
+    catatan_analis: string | null
+}
+
+export async function agunanUntukPengajuan(pengajuanId: number): Promise<AgunanPengajuan | null> {
+    const [a] = await query<AgunanPengajuan>(
+        `SELECT id, pengajuan_id, tujuan, rencana_penggunaan, penghasilan_bersih, kewajiban_lain, dsr_persen,
+                jenis_sertifikat, no_sertifikat, atas_nama, hubungan_pemilik, shgb_berlaku_sampai::text AS shgb_berlaku_sampai,
+                alamat_agunan, luas_tanah, luas_bangunan, nilai_pasar, nilai_maks_ltv, penilai,
+                tgl_penilaian::text AS tgl_penilaian, tahap, no_apht, tgl_apht::text AS tgl_apht,
+                notaris, biaya_pengikatan, premi_asuransi, catatan_analis
+           FROM pinjaman_agunan
+          WHERE pengajuan_id = $1`,
+        [pengajuanId],
+    )
+    return a ?? null
 }

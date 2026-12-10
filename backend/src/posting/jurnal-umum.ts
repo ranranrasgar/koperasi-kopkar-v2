@@ -1,5 +1,6 @@
 import type { Db } from '../db.ts';
 import { cekAkunDetail, cekBuktiTerbuka, postJournal, type JournalLine } from './journal.ts';
+import type { SumberProses } from './sumber-proses.ts';
 
 /** Nilai kolom status jurnal_umum untuk jurnal penyesuaian (dipakai neraca lajur untuk memisahkan kolom penyesuaian). */
 export const STATUS_PENYESUAIAN = 'Penyesuaian';
@@ -62,8 +63,9 @@ export interface BuktiJurnal {
 }
 
 /**
- * Semua jenis bukti boleh diubah dari web (mis. mengganti akun jurnal pencairan). Yang berubah hanya jurnalnya: buku pembantu transaksi asal
- * (simpanan, pinjaman, SHU) tidak ikut berubah. Periode tutup buku dijaga cekBuktiTerbuka. Hapus dibatasi lagi oleh alasanTolakHapus.
+ * Semua jenis bukti boleh diubah dari web (mis. mengganti akun kas/bank jurnal pencairan atau angsuran). Bila akun kas/bank tunggal
+ * (1.1.01.10 s.d. 1.1.01.60) berubah pada jurnal transaksi simpanan/pinjaman/KPR, kolom kas_perkiraan_id di kartu asalnya ikut diselaraskan.
+ * Periode tutup buku dijaga cekBuktiTerbuka. Hapus dibatasi lagi oleh alasanTolakHapus.
  * Pengecualian: jurnal tutup buku (TBT/). Bukti itu bertanggal di awal tahun yang baru dibuka dan postJournal tidak memeriksa periodenya,
  * jadi cekBuktiTerbuka tidak melindunginya; ubah atau batalkan lewat menu Tutup Buku & SHU.
  */
@@ -126,6 +128,24 @@ export async function bacaJurnalUmum(db: Pick<Db, 'query'>, nomorBukti: string):
     };
 }
 
+const SUMBER_KAS_TABEL: Record<string, { tabel: string; kolom: string }> = {
+    pinjaman_tunai_rincian: { tabel: 'pinjaman_tunai_rincian', kolom: 'no_bukti' },
+    pinjaman_tunai: { tabel: 'pinjaman_tunai', kolom: 'no_pinjaman' },
+    simpanan: { tabel: 'simpanan', kolom: 'no_bukti' },
+    kpr_rincian: { tabel: 'kpr_rincian', kolom: 'no_bukti' },
+};
+
+/** Selaraskan kas_perkiraan_id kartu asal bila jurnal memiliki tepat satu akun kas/bank (1.1.01.10..1.1.01.60). */
+async function sinkronKasSumber(db: Db, nomorBukti: string, sumberTipe: string | null, lines: JournalLine[]) {
+    const target = sumberTipe ? SUMBER_KAS_TABEL[sumberTipe] : undefined;
+    if (!target) return;
+    const kasCodes = [...new Set(lines.map((l) => l.kodePerkiraan).filter((k) => k >= '1.1.01.10' && k <= '1.1.01.60'))];
+    if (kasCodes.length !== 1) return;
+    const perk = (await db.query<{ id: string }>('SELECT id FROM perkiraan WHERE kode_perkiraan = $1', [kasCodes[0]])).rows[0];
+    if (!perk) return;
+    await db.query(`UPDATE ${target.tabel} SET kas_perkiraan_id = $2 WHERE ${target.kolom} = $1`, [nomorBukti, perk.id]);
+}
+
 /**
  * Ubah bukti jurnal jenis apa pun: isi diganti; nomor, tanggal, penanda penyesuaian, serta asal transaksi
  * (sumber_tipe, sumber_id, awalan tahun) tetap seperti semula.
@@ -133,8 +153,8 @@ export async function bacaJurnalUmum(db: Pick<Db, 'query'>, nomorBukti: string):
 export async function ubahJurnalUmum(db: Db, nomorBukti: string, i: JurnalUmumInput): Promise<{ nomorBukti: string; baris: number }> {
     const b = await bacaJurnalUmum(db, nomorBukti);
     if (!b) throw new Error(`Bukti ${nomorBukti} tidak ditemukan`);
-    const asal = (await db.query<{ sumber_tipe: string | null; sumber_id: string | null; tahun: string | null }>(
-        'SELECT sumber_tipe, sumber_id, tahun FROM jurnal_umum WHERE nomor_bukti = $1 ORDER BY urutan LIMIT 1', [nomorBukti])).rows[0];
+    const asal = (await db.query<{ sumber_tipe: string | null; sumber_id: string | null; tahun: string | null; sumber_proses: SumberProses | null }>(
+        'SELECT sumber_tipe, sumber_id, tahun, sumber_proses FROM jurnal_umum WHERE nomor_bukti = $1 ORDER BY urutan LIMIT 1', [nomorBukti])).rows[0];
     if (b.terkunci) throw new Error(`Bukti ${nomorBukti}: ${b.terkunci}`);
     if (b.tanggal !== i.tanggal) throw new Error('Tanggal jurnal tidak bisa diubah; hapus lalu buat jurnal baru di tanggal lain');
     if (!i.deskripsi.trim()) throw new Error('Keterangan jurnal wajib diisi');
@@ -142,7 +162,9 @@ export async function ubahJurnalUmum(db: Db, nomorBukti: string, i: JurnalUmumIn
     const awalan = (asal.tahun ?? '').slice(0, -6); // tahun = awalan + yymmdd
     const baris = await postJournal(db, { nomorBukti, tanggal: i.tanggal, deskripsi: i.deskripsi.trim(), opr: i.opr,
         sumberTipe: asal.sumber_tipe, sumberId: asal.sumber_id, tahunPrefix: awalan, lines: i.lines,
-        noBuktiTransaksi: cekReff(i.noReff), status: b.penyesuaian ? STATUS_PENYESUAIAN : '' });
+        noBuktiTransaksi: cekReff(i.noReff), status: b.penyesuaian ? STATUS_PENYESUAIAN : '',
+        sumberProses: asal.sumber_proses ?? 'manual' });
+    await sinkronKasSumber(db, nomorBukti, asal.sumber_tipe, i.lines);
     return { nomorBukti, baris };
 }
 

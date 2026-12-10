@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPool, withTx, type Db } from '../src/db.ts';
-import { batalBukti, batalPinjaman, batalSimpanan, buatJurnalSusulan, rancangJurnalSusulan } from '../src/posting/koreksi.ts';
+import { batalBukti, batalPinjaman, batalSimpanan, buatJurnalSusulan, cekBatalLintasBulan, rancangJurnalSusulan } from '../src/posting/koreksi.ts';
 import { bayarAngsuranKpr, cairkanKpr } from '../src/posting/kpr.ts';
 import { bayarAngsuran, cairkanPinjaman } from '../src/posting/pinjaman.ts';
 import { cekBuktiTerbuka, postJournal } from '../src/posting/journal.ts';
+import { sqlSyaratSumberProses } from '../src/posting/sumber-proses.ts';
 import { ambilSimpanan, setorSimpanan } from '../src/posting/simpanan.ts';
 
 const pool = createPool();
@@ -244,5 +245,56 @@ test('pinjaman bank: angsuran mengikuti pembagian terakhir yang berbeda dari jad
         assert.equal(Number(bank.r.jasa), bank.baku.j + 50000);
         const kop = await uji('C01');
         assert.equal(Number(kop.r.pokok), kop.baku.p);
+    });
+});
+
+test('pengaman koreksi: jurnal susulan tolak duplikat 0-rincian, peringatkan jurnal manual, dan deteksi batal lintas bulan', async () => {
+    const a = (await pool.query('SELECT id, kode_agt, nama FROM anggota WHERE aktif AND rp_grade >= 1000000 ORDER BY id LIMIT 1')).rows[0];
+    await inTx(async (db) => {
+        const kas = (await db.query("SELECT id FROM perkiraan WHERE kode_perkiraan = '1.1.01.41'")).rows[0].id;
+        // 1. Pinjaman 0-rincian dengan saudara identik -> ditolak sebagai duplikat gagal input.
+        const c1 = await cairkanPinjaman(db, { kodeAgt: a.kode_agt, kodeKredit: 'C01', tglPinjaman: TANGGAL, pokok: 1000000, lama: 6, kasPerkiraanId: kas, opr: 'uji' });
+        const c2 = await cairkanPinjaman(db, { kodeAgt: a.kode_agt, kodeKredit: 'C01', tglPinjaman: TANGGAL, pokok: 1000000, lama: 6, kasPerkiraanId: kas, opr: 'uji' });
+        await db.query('DELETE FROM pinjaman_tunai_rincian WHERE no_pinjaman = $1', [c2.noPinjaman]);
+        await db.query('DELETE FROM jurnal_umum WHERE nomor_bukti = $1', [c2.noPinjaman]);
+        await gagal(db, () => rancangJurnalSusulan(db, c2.noPinjaman), /duplikat gagal input/);
+
+        // Jika tidak ada pinjaman kembar berincian/berjurnal, susulan boleh dengan peringatan 0-rincian + jurnal manual JU/ bila ada.
+        await db.query('DELETE FROM pinjaman_tunai_rincian WHERE no_pinjaman = $1', [c1.noPinjaman]);
+        await db.query('DELETE FROM jurnal_umum WHERE nomor_bukti = $1', [c1.noPinjaman]);
+        await db.query('DELETE FROM pinjaman_tunai_rincian_tagih WHERE no_pinjaman = $1', [c2.noPinjaman]);
+        await db.query('DELETE FROM pinjaman_tunai WHERE no_pinjaman = $1', [c2.noPinjaman]);
+        await postJournal(db, {
+            nomorBukti: 'JU/261106/999', tanggal: TANGGAL, deskripsi: `Pencairan ${a.nama}`, opr: 'uji',
+            sumberTipe: 'jurnal', sumberId: null,
+            lines: [{ kodePerkiraan: '1.1.01.71', debit: 1000000 }, { kodePerkiraan: '1.1.01.41', kredit: 1000000 }],
+        });
+        const r = await rancangJurnalSusulan(db, c1.noPinjaman);
+        assert.ok(r.peringatan.some((w) => /tidak memiliki baris pencairan/.test(w)));
+        assert.ok(r.peringatan.some((w) => /JU\/261106\/999/.test(w)));
+
+        // 2. Batal lintas bulan terdeteksi dalam tahun sama, tidak di bulan sama atau beda tahun.
+        const s = await setorSimpanan(db, { kodeAgt: a.kode_agt, jenisSimpanan: '03', tanggal: '2026-01-15', jumlah: 50000, kasPerkiraanId: kas, opr: 'uji' });
+        assert.deepEqual(await cekBatalLintasBulan(db, s.noBukti, '2026-11-08'), { tanggalAsal: '2026-01-15' });
+        assert.equal(await cekBatalLintasBulan(db, s.noBukti, '2026-01-30'), null);
+        assert.equal(await cekBatalLintasBulan(db, s.noBukti, '2027-01-10'), null);
+
+        // 3. Sumber proses tercatat otomatis: 'manual' untuk setoran & 'sistem_batal' untuk pembalik + susulan.
+        assert.equal((await db.query('SELECT sumber_proses FROM simpanan WHERE no_bukti = $1', [s.noBukti])).rows[0].sumber_proses, 'manual');
+        const btl = await batalSimpanan(db, { noBukti: s.noBukti, tanggal: '2026-01-30', alasan: 'Uji penanda batal', opr: 'uji' });
+        assert.equal((await db.query('SELECT sumber_proses FROM simpanan WHERE no_bukti = $1', [btl.noBukti])).rows[0].sumber_proses, 'sistem_batal');
+        assert.equal((await db.query('SELECT DISTINCT sumber_proses FROM jurnal_umum WHERE nomor_bukti = $1', [btl.noBukti])).rows[0].sumber_proses, 'sistem_batal');
+
+        const s2 = await setorSimpanan(db, { kodeAgt: a.kode_agt, jenisSimpanan: '03', tanggal: TANGGAL, jumlah: 25000, kasPerkiraanId: kas, opr: 'uji' });
+        await db.query('DELETE FROM jurnal_umum WHERE nomor_bukti = $1', [s2.noBukti]);
+        await buatJurnalSusulan(db, { noBukti: s2.noBukti, alasan: 'Jurnal susulan uji penanda sistem_batal', opr: 'uji' });
+        assert.equal((await db.query('SELECT DISTINCT sumber_proses FROM jurnal_umum WHERE nomor_bukti = $1', [s2.noBukti])).rows[0].sumber_proses, 'sistem_batal');
+
+        // 4. Filter SQL sumber_proses
+        const vals: unknown[] = [];
+        const p = (v: unknown) => { vals.push(v); return `$${vals.length}`; };
+        assert.equal(sqlSyaratSumberProses('j.sumber_proses', 'manual', p), 'j.sumber_proses = $1');
+        assert.equal(sqlSyaratSumberProses('j.sumber_proses', 'sistem', p), "j.sumber_proses LIKE 'sistem_%'");
+        assert.equal(sqlSyaratSumberProses('j.sumber_proses', 'tidak_valid', p), null);
     });
 });

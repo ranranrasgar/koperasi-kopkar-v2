@@ -1,5 +1,5 @@
 import "server-only"
-import { ringkasBagian, type Bagian } from "@kopkar/backend/src/posting/potongan.ts"
+import { ringkasBagian, peringatanPotongan, type Bagian } from "@kopkar/backend/src/posting/potongan.ts"
 import { pool, query } from "@/lib/db"
 
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
@@ -14,6 +14,9 @@ export const STATUS_PERIODE = { draf: "Draf", sebagian: "Diposting sebagian", di
 
 /** Ringkasan per bagian posting (jumlah transaksi, nominal, dan keterangan posting) untuk modal Posting. */
 export const bagianPeriode = (periode: string) => ringkasBagian(pool, periode)
+
+/** Peringatan pra-posting: pinjaman bank baru penuh tenor bersaldo, dan pinjaman yang sudah punya setoran di bulan yang sama. */
+export const peringatanPeriode = (periode: string) => peringatanPotongan(pool, periode)
 
 export interface PeriodePotongan {
     id: number; periode: string; status: keyof typeof STATUS_PERIODE; dibuat_oleh: string; digenerate_pada: string

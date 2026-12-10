@@ -127,7 +127,7 @@ export const allGroups: MenuGroup[] = [
         ]
     },
     {
-        groupLabel: "Pinjaman Tunai",
+        groupLabel: "Pinjaman",
         items: [
             {
                 label: "Pengajuan Kredit",
@@ -135,7 +135,7 @@ export const allGroups: MenuGroup[] = [
                 href: "/dashboard/loans/apply"
             },
             {
-                label: "Input Pinjaman Tunai",
+                label: "Input Pinjaman",
                 icon: "payments",
                 href: "/dashboard/loans/create-cash"
             },
@@ -350,7 +350,7 @@ export const allGroups: MenuGroup[] = [
         groupLabel: "Sistem",
         items: [
             {
-                label: "Pengaturan Perusahaan",
+                label: "Pengaturan",
                 icon: "business",
                 href: "/dashboard/settings"
             },

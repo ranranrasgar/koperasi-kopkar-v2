@@ -8,6 +8,7 @@ import { Paginasi } from "@/components/ui/Paginasi"
 import { ModalForm } from "@/components/ui/Modal"
 import { TombolVoucher } from "@/components/akuntansi/AksiJurnal"
 import { TombolBankBookHapus, TombolBankBookUbah } from "@/components/bankbook/BankBook"
+import { BadgeSumberProses } from "@/components/transaksi/BadgeSumberProses"
 import { MAKS_SEMUA } from "@/lib/halaman"
 import { formatAngka, formatTanggal } from "@/lib/format"
 import type { HarianBankBook } from "@/lib/queries/laporan"
@@ -35,7 +36,10 @@ function IsiHari({ tgl, formProps, versi }: { tgl: string; formProps: FormProps;
                         {data.items.length === 0 && <tr><td colSpan={5} className="px-2 py-6 text-center text-muted-foreground">Tidak ada transaksi pada tanggal ini</td></tr>}
                         {data.items.map((t) => (
                             <tr key={t.nomor_bukti} className="border-t align-top">
-                                <td className="px-2 py-1.5 font-mono text-xs whitespace-nowrap">{t.nomor_bukti}</td>
+                                <td className="px-2 py-1.5 font-mono text-xs whitespace-nowrap">
+                                    <div>{t.nomor_bukti}</div>
+                                    <div className="mt-1"><BadgeSumberProses kode={t.sumber_proses} /></div>
+                                </td>
                                 <td className="px-2 py-1.5"><div>{t.deskripsi}</div><div className="text-xs text-muted-foreground">{t.lawan}</div></td>
                                 <td className="px-2 py-1.5 text-right tabular-nums">{Number(t.debit) ? formatAngka(t.debit) : ""}</td>
                                 <td className="px-2 py-1.5 text-right tabular-nums">{Number(t.kredit) ? formatAngka(t.kredit) : ""}</td>
@@ -43,7 +47,7 @@ function IsiHari({ tgl, formProps, versi }: { tgl: string; formProps: FormProps;
                                     <div className="flex items-center">
                                     <TombolVoucher nomorBukti={t.nomor_bukti} />
                                     {t.bankbook ? <><TombolBankBookUbah nomorBukti={t.nomor_bukti} {...formProps} /><TombolBankBookHapus nomorBukti={t.nomor_bukti} /></>
-                                        : <span className="text-[10px] text-muted-foreground" title="Dibuat transaksi lain; ubah dari asalnya">Sistem</span>}
+                                        : <span className="text-[10px] text-muted-foreground" title="Dibuat di modul lain; ubah/batal dari asalnya">Modul lain</span>}
                                     </div>
                                 </td>
                             </tr>

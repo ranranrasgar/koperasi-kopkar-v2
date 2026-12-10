@@ -1,4 +1,5 @@
 import { PilihAkun } from "@/components/laporan/PilihAkun"
+import { BadgeSumberProses } from "@/components/transaksi/BadgeSumberProses"
 import { PaginasiUrl } from "@/components/ui/PaginasiUrl"
 import { MAKS_CETAK, ukuranHalaman } from "@/lib/halaman"
 import { HalamanLaporan } from "@/components/laporan/HalamanLaporan"
@@ -51,6 +52,7 @@ export default async function BukuKasBankPage(props: PageProps<"/dashboard/accou
                             <tr>
                                 <th className="px-2 py-2 text-left">Tanggal</th>
                                 <th className="px-2 py-2 text-left">No. Bukti</th>
+                                <th className="px-2 py-2 text-left">Asal</th>
                                 <th className="px-2 py-2 text-left">Keterangan</th>
                                 <th className="px-2 py-2 text-right">Debit</th>
                                 <th className="px-2 py-2 text-right">Kredit</th>
@@ -59,13 +61,14 @@ export default async function BukuKasBankPage(props: PageProps<"/dashboard/accou
                         </thead>
                         <tbody>
                             <tr className="border-t bg-muted/20 italic">
-                                <td colSpan={5} className="px-2 py-1.5">{page === 1 ? "Saldo awal" : `Saldo dari halaman sebelumnya (halaman ${page - 1})`}</td>
+                                <td colSpan={6} className="px-2 py-1.5">{page === 1 ? "Saldo awal" : `Saldo dari halaman sebelumnya (halaman ${page - 1})`}</td>
                                 <td className="px-2 py-1.5 text-right tabular-nums">{formatAngka(page === 1 ? awal : bawa)}</td>
                             </tr>
                             {baris.map((b, i) => (
                                 <tr key={i} className="border-t">
                                     <td className="px-2 py-1 whitespace-nowrap">{formatTanggal(b.tanggal_jurnalumum)}</td>
                                     <td className="px-2 py-1 font-mono text-xs">{b.nomor_bukti}</td>
+                                    <td className="px-2 py-1"><BadgeSumberProses kode={b.sumber_proses} /></td>
                                     <td className="px-2 py-1">{b.deskripsi}</td>
                                     <td className="px-2 py-1 text-right tabular-nums">{b.debit ? formatAngka(b.debit) : ""}</td>
                                     <td className="px-2 py-1 text-right tabular-nums">{b.kredit ? formatAngka(b.kredit) : ""}</td>
@@ -75,7 +78,7 @@ export default async function BukuKasBankPage(props: PageProps<"/dashboard/accou
                         </tbody>
                         <tfoot className="border-t-2 font-semibold bg-muted/40">
                             <tr>
-                                <td colSpan={3} className="px-2 py-2 text-right">Total mutasi / saldo akhir</td>
+                                <td colSpan={4} className="px-2 py-2 text-right">Total mutasi / saldo akhir</td>
                                 <td className="px-2 py-2 text-right tabular-nums">{formatAngka(totD)}</td>
                                 <td className="px-2 py-2 text-right tabular-nums">{formatAngka(totK)}</td>
                                 <td className="px-2 py-2 text-right tabular-nums">{formatAngka(akhir)}</td>

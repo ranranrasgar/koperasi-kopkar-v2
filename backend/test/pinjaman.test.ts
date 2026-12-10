@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createPool, withTx, type Db } from '../src/db.ts';
 import { toUnits } from '../src/posting/money.ts';
 import { barisJurnalAngsuran, cairkanPinjaman, bayarAngsuran, rencanaAngsuran } from '../src/posting/pinjaman.ts';
+import { lunasiDipercepat, ubahStatusRoya } from '../src/posting/pelunasan-dipercepat.ts';
 import { batalPinjaman } from '../src/posting/koreksi.ts';
 import { sqlLunasTunai } from '../src/pinjaman-sisa.ts';
 
@@ -174,5 +175,83 @@ test('pencairan ditolak: lama melebihi maksimum, anggota tidak ada', async () =>
         await assert.rejects(cairkanPinjaman(db, { kodeAgt: a.kode_agt, kodeKredit: 'C01', tglPinjaman: '2026-10-22', pokok: 1000000, lama: 13, kasPerkiraanId: kas, opr: 'u' }), /melebihi maksimum/);
         await db.query('ROLLBACK TO x');
         await assert.rejects(cairkanPinjaman(db, { kodeAgt: 'TIDAK-ADA', kodeKredit: 'C01', tglPinjaman: '2026-10-22', pokok: 1000, lama: 1, kasPerkiraanId: kas, opr: 'u' }), /tidak ditemukan/);
+    });
+});
+
+test('pencairan ANUITAS beragunan: jadwal anuitas, adm 1% dipotong saat cair, jurnal seimbang, dan tautan APHT', async () => {
+    await inTx(async (db) => {
+        const kas = (await db.query(`SELECT id FROM perkiraan WHERE kode_perkiraan = '1.1.01.41'`)).rows[0].id;
+        const a = (await db.query(`SELECT id, kode_agt FROM anggota WHERE aktif ORDER BY id LIMIT 1`)).rows[0];
+        const ref = (await db.query(`SELECT coa_kredit_id, coa_jasa_id, coa_adm_id, coa_provisi_id FROM jenis_kredit WHERE kode_kredit = 'C01'`)).rows[0];
+        const jk = (await db.query(
+            `INSERT INTO jenis_kredit (kode_kredit, nama_kredit, group_pinjaman, jenis_pinjaman, bunga_per, bunga_kredit,
+                persen_adm, persen_provisi, mak_cicilan, jatuh_tempo, hide, kunci_hanya_untuk_staff, kunci_jika_melebihi_grade,
+                kunci_jika_sisa, hitung_shu, maks_plafond, min_plafond, pakai_agunan, coa_kredit_id, coa_jasa_id, coa_adm_id, coa_provisi_id, type_angsuran)
+             VALUES ('UJAN', 'Uji MJS Sejahtera', 'KOPERASI', 'Pinjaman Uang', 'ANUITAS', 1, 1, 0, 60, 10, false, 0, 0, 1, 1, 100000000, 50000000, true, $1, $2, $3, $4, 'BULANAN')
+             RETURNING id`,
+            [ref.coa_kredit_id, ref.coa_jasa_id, ref.coa_adm_id, ref.coa_provisi_id],
+        )).rows[0];
+
+        const pp = (await db.query(
+            `INSERT INTO pengajuan_pinjaman (tgl_realisasi, kd_anggota, kd_kredit, persen_bunga, lama_angsuran, rp_pinjaman_pokok, status, anggota_id, jenis_kredit_id, menunggu_cair)
+             VALUES ('2026-10-22', $1, 'UJAN', 1, 24, 50000000, 'Y', $2, $3, true) RETURNING id`,
+            [a.kode_agt, a.id, jk.id],
+        )).rows[0];
+        await db.query(
+            `INSERT INTO pinjaman_agunan (pengajuan_id, tujuan, penghasilan_bersih, kewajiban_lain, jenis_sertifikat, no_sertifikat, atas_nama, hubungan_pemilik, alamat_agunan, tahap)
+             VALUES ($1, 'renovasi', 15000000, 0, 'SHM', 'SHM-777', 'Tester', 'anggota', 'Jl. Uji 1', 'siap_cair')`,
+            [pp.id],
+        );
+
+        const c = await cairkanPinjaman(db, {
+            kodeAgt: a.kode_agt,
+            kodeKredit: 'UJAN',
+            tglPinjaman: '2026-10-22',
+            pokok: 50_000_000,
+            lama: 24,
+            kasPerkiraanId: kas,
+            opr: 'uji',
+            pengajuanId: Number(pp.id),
+            apht: { noApht: 'APHT-99/2026', tglApht: '2026-10-20', notaris: 'Notaris Uji, SH', biayaPengikatan: 1500000, premiAsuransi: 500000 },
+        });
+
+        assert.equal(c.jadwal.length, 24);
+        assert.equal(c.jadwal[0].pokok, '1853674');
+        assert.equal(c.jadwal[0].jasa, '500000');
+
+        const tag1 = (await db.query('SELECT rp_adm, rp_provisi FROM pinjaman_tunai_rincian_tagih WHERE pinjaman_tunai_id = $1 AND angsuran_ke = 1', [c.id])).rows[0];
+        assert.equal(Number(tag1.rp_adm), 0);
+        assert.equal(Number(tag1.rp_provisi), 0);
+
+        const j = (await db.query('SELECT SUM(debit_jurnalumum) d, SUM(kredit_jurnalumum) k FROM jurnal_umum WHERE nomor_bukti = $1', [c.noPinjaman])).rows[0];
+        assert.equal(Number(j.d), 50_000_000);
+        assert.equal(Number(j.k), 50_000_000);
+
+        const ag = (await db.query('SELECT pinjaman_tunai_id, tahap, no_apht FROM pinjaman_agunan WHERE pengajuan_id = $1', [pp.id])).rows[0];
+        assert.equal(Number(ag.pinjaman_tunai_id), c.id);
+        assert.equal(ag.tahap, 'cair');
+        assert.equal(ag.no_apht, 'APHT-99/2026');
+
+        const r1 = await rencanaAngsuran(db, c.noPinjaman);
+        assert.equal(Number(r1?.pokok), 1853674);
+        assert.equal(Number(r1?.jasa), 500000);
+
+        // Pelunasan dipercepat tanpa penalti + proses roya -> selesai
+        const lunas = await lunasiDipercepat(db, {
+            noPinjaman: c.noPinjaman,
+            tanggal: '2026-11-06',
+            kasPerkiraanId: kas,
+            opr: 'uji',
+            biayaRoya: 350000,
+        });
+        assert.equal(lunas.sisaPokok, 50_000_000);
+        assert.equal(lunas.jasaBerjalan, 250_000); // 15 hari * 1% / 30 = 0.5% * 50jt
+        const cekLunas = (await db.query(`SELECT ${sqlLunasTunai('p')} AS lunas FROM pinjaman_tunai p WHERE p.id = $1`, [c.id])).rows[0].lunas;
+        assert.equal(cekLunas, true);
+
+        await ubahStatusRoya(db, c.id, 'selesai', '2026-11-20', 350000);
+        const agAkhir = (await db.query('SELECT status_roya, tgl_roya::text FROM pinjaman_agunan WHERE pinjaman_tunai_id = $1', [c.id])).rows[0];
+        assert.equal(agAkhir.status_roya, 'selesai');
+        assert.equal(agAkhir.tgl_roya, '2026-11-20');
     });
 });

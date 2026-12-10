@@ -1,4 +1,5 @@
 import "server-only"
+import { sqlSyaratSumberProses } from "@kopkar/backend/src/posting/sumber-proses.ts"
 import { query } from "@/lib/db"
 import { isTanggal, paged, params, sp, type SearchParams } from "@/lib/list"
 
@@ -36,9 +37,11 @@ export async function daftarJurnal(s: SearchParams, opsi: { penyesuaian?: boolea
     const sumber = sp(s, "sumber")
     if (sumber === "lain") where.push("j.sumber_tipe IS NULL")
     else if (sumber) where.push(`j.sumber_tipe = ${p(sumber)}`)
+    const asal = sqlSyaratSumberProses("j.sumber_proses", sp(s, "asal"), p)
+    if (asal) where.push(asal)
     const base = `
         SELECT j.id, j.urutan, j.tanggal_jurnalumum, j.nomor_bukti, j.kode_perkiraan, c.nama_perkiraan, j.deskripsi,
-               j.debit_jurnalumum, j.kredit_jurnalumum, j.sumber_tipe, j.opr, CASE WHEN j.status = 'Penyesuaian' THEN 'penyesuaian' ELSE '' END AS jenis
+               j.debit_jurnalumum, j.kredit_jurnalumum, j.sumber_tipe, j.sumber_proses, j.opr, CASE WHEN j.status = 'Penyesuaian' THEN 'penyesuaian' ELSE '' END AS jenis
           FROM jurnal_umum j LEFT JOIN perkiraan c ON c.id = j.perkiraan_id
          ${where.length ? `WHERE ${where.join(" AND ")}` : ""}`
     const sortable = Object.fromEntries(["tanggal_jurnalumum", "nomor_bukti", "kode_perkiraan", "debit_jurnalumum", "kredit_jurnalumum"].map((k) => [k, k]))

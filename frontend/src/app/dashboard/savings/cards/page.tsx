@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Search } from "lucide-react"
 import { FormCard } from "@/components/transaksi/common"
+import { BadgeSumberProses } from "@/components/transaksi/BadgeSumberProses"
 import { TabJenisSimpanan } from "@/components/simpanan/TabJenisSimpanan"
 import { AksiBuktiSimpanan } from "@/components/transaksi/TombolKwitansi"
 import { Input } from "@/components/ui/input"
@@ -92,6 +93,7 @@ export default async function KartuSimpananPage(props: PageProps<"/dashboard/sav
                                         <tr className="border-b">
                                             <th className="px-3 py-1.5 text-left">Tanggal</th>
                                             <th className="px-3 py-1.5 text-left">No. Bukti</th>
+                                            <th className="px-3 py-1.5 text-left">Asal</th>
                                             <th className="px-3 py-1.5 text-left">Keterangan</th>
                                             <th className="px-3 py-1.5 text-right">Setor</th>
                                             <th className="px-3 py-1.5 text-right">Ambil</th>
@@ -102,7 +104,7 @@ export default async function KartuSimpananPage(props: PageProps<"/dashboard/sav
                                     <tbody>
                                         {dari !== "1900-01-01" && (
                                             <tr className="border-b bg-muted/20">
-                                                <td colSpan={5} className="px-3 py-1.5 italic text-muted-foreground">Saldo awal</td>
+                                                <td colSpan={6} className="px-3 py-1.5 italic text-muted-foreground">Saldo awal</td>
                                                 <td className="px-3 py-1.5 text-right tabular-nums">{formatAngka(awal)}</td>
                                                 <td data-tanpa-cetak />
                                             </tr>
@@ -111,6 +113,7 @@ export default async function KartuSimpananPage(props: PageProps<"/dashboard/sav
                                             <tr key={m.no_bukti} className="border-b last:border-0">
                                                 <td className="px-3 py-1.5 whitespace-nowrap">{formatTanggal(m.tgl_transaksi)}</td>
                                                 <td className="px-3 py-1.5 font-mono text-xs">{m.no_bukti}</td>
+                                                <td className="px-3 py-1.5"><BadgeSumberProses kode={m.sumber_proses} /></td>
                                                 <td className="px-3 py-1.5">{m.deskripsi}{m.status_koreksi === "batal" && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">DIBATALKAN</span>}</td>
                                                 <td className="px-3 py-1.5 text-right tabular-nums">{m.rp_setoran ? formatAngka(m.rp_setoran) : ""}</td>
                                                 <td className="px-3 py-1.5 text-right tabular-nums">{m.rp_pengambilan ? formatAngka(m.rp_pengambilan) : ""}</td>

@@ -19,7 +19,7 @@ Susunan layarnya sama dengan layar desktop *Jenis Pinjaman (Credit)*.
 | Nama Kredit | Nama produk | Wajib, maks. 50 karakter |
 | Max. Lama Cicilan (x) | Batas lama angsuran | 0 berarti bebas |
 | Tgl. Jatuh Tempo | Tanggal bayar setiap bulan | 1 sampai 31; di jadwal dibatasi maksimal tanggal 28 |
-| Jasa Pinjaman (%) dan Per | Persentase jasa dan cara menghitungnya | PER ANGSURAN atau PER LAMA ANGSURAN, lihat di bawah |
+| Jasa Pinjaman (%) dan Per | Persentase jasa dan cara menghitungnya | PER ANGSURAN, PER LAMA ANGSURAN, atau ANUITAS, lihat di bawah |
 | Biaya Provisi, Biaya ADM, Denda | Kotak centang dan persen dari pokok | Tidak dicentang berarti tidak dipungut (disimpan 0). Provisi dan adm ditagih sekali pada angsuran pertama |
 | COA Kredit, Jasa, Adm, Provisi | Akun untuk jurnal | Wajib dipilih; ketik kode atau nama akun untuk mencari |
 | Maksimal Plafond (Rp) | Batas besar pinjaman jenis ini | Kosong atau 0 = tidak dibatasi. Lihat aturan plafond di bawah |
@@ -34,6 +34,7 @@ Susunan layarnya sama dengan layar desktop *Jenis Pinjaman (Credit)*.
 | Kunci jika belum lunas | Anggota tidak bisa mengajukan jenis ini selama masih punya pinjaman jenis yang sama yang belum lunas (sama dengan status Lunas di Daftar Pinjaman: pinjaman koperasi lunas bila pokok + jasa kontrak sudah terbayar, jadi jasa yang kurang dibayar ikut mengunci; pinjaman bank lunas bila cicilannya penuh atau sisa pokoknya sampai Rp 100), walaupun tidak menunggak, atau selama pengajuan jenis yang sama sudah disetujui tetapi belum dicairkan. Berlaku di aplikasi anggota (browser dan Android); jenis yang terkunci ditandai di form pengajuan anggota. |
 | Hitung SHU | Jasa pinjaman jenis ini ikut dihitung dalam pembagian SHU |
 | Tidak untuk mobile | Jenis disembunyikan dari pengajuan di aplikasi anggota; pinjaman lama tetap berjalan normal |
+| Pakai Agunan | Pinjaman memerlukan data agunan (SHM/SHGB), analisis DSR, dan pencatatan APHT (digunakan untuk produk seperti **MJS Sejahtera**) |
 
 ## Maksimal plafond dan grade
 
@@ -59,6 +60,7 @@ Batas ini berlaku di **pengajuan di aplikasi anggota** dan di **pencairan oleh o
 
 - **PER ANGSURAN**: jasa total = pokok × bunga % × lama angsuran. Contoh: Rp 6.000.000 × 1,5% × 12 = **Rp 1.080.000**, atau Rp 90.000 per bulan.
 - **PER LAMA ANGSURAN**: bunga dihitung **sekali** untuk seluruh masa pinjaman. Contoh: Rp 6.000.000 × 1,5% = **Rp 90.000** total, dibagi rata ke semua angsuran.
+- **ANUITAS**: angsuran total per bulan tetap (*PMT*), sedangkan porsi jasa dihitung dari **sisa pokok bulan berjalan** (`sisa_pokok × i`) sehingga porsi jasa menurun dan porsi pokok membesar seiring waktu. Cocok untuk pinjaman jangka panjang beragunan seperti **MJS Sejahtera**.
 
 ## Produk koperasi yang aktif
 

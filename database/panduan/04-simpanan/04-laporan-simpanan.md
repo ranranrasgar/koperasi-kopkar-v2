@@ -9,7 +9,7 @@ menu: /dashboard/savings
 
 ## Buku Simpanan
 
-**Simpanan → Buku Simpanan** berisi semua transaksi setoran dan pengambilan. Saring dengan **Jenis**, **Dari Tanggal**, dan **Sampai Tanggal**, atau cari nomor bukti, kode anggota, KPK, atau nama.
+**Simpanan → Buku Simpanan** berisi semua transaksi setoran dan pengambilan. Saring dengan **Jenis**, **Asal Posting**, **Dari Tanggal**, dan **Sampai Tanggal**, atau cari nomor bukti, kode anggota, KPK, atau nama. Kolom **Asal** menandai apakah transaksi diinput manual atau oleh sistem.
 
 Kolom **Saldo** berlaku seperti rekening koran: saldo anggota untuk jenis simpanan itu **setelah** transaksi di baris tersebut. Saldo dihitung dari seluruh riwayat anggota, bukan hanya dari periode yang sedang ditampilkan, sehingga saldo baris terbaru sama dengan saldo akhir di Kartu Simpanan.
 

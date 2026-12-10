@@ -136,3 +136,56 @@ test('kunci sisa pinjaman bank: aturan lama, cicilan penuh lunas walau saldo buk
         assert.equal((await jenisBelumLunas(db, anggota)).has(String(p.jenis_kredit_id)), true, 'sisa pokok besar: ditandai');
     });
 });
+
+test('estimasi angsuran anuitas (MJS Sejahtera: 50jt, 24 bln, 1%/bln, adm 1%)', () => {
+    const e = estimasiAngsuran({ persenBunga: '1.000000', perAngsuran: false, anuitas: true, persenAdm: '1.000000', persenProvisi: '0' }, 50_000_000, 24)!;
+    assert.equal(e.anuitas, true);
+    assert.equal(e.berikutnya, 2_353_674);
+    assert.equal(e.pertama, 2_353_674);
+    assert.equal(e.biaya, 500_000);
+    assert.equal(e.jasa, 500_000);
+    assert.equal(e.pokok, 1_853_674);
+});
+
+test('pengajuan beragunan (ANUITAS + pakai_agunan) validasi data agunan dan simpan ke pinjaman_agunan', async () => {
+    await inTx(async (db) => {
+        const id = await ambil(db, false);
+        await db.query(
+            `INSERT INTO jenis_kredit (kode_kredit, nama_kredit, group_pinjaman, jenis_pinjaman, bunga_per, bunga_kredit,
+                persen_adm, persen_provisi, mak_cicilan, jatuh_tempo, hide, kunci_hanya_untuk_staff, kunci_jika_melebihi_grade,
+                kunci_jika_sisa, hitung_shu, maks_plafond, min_plafond, pakai_agunan, type_angsuran)
+             VALUES ('UJI_MJS', 'Uji MJS Sejahtera', 'KOPERASI', 'Pinjaman Uang', 'ANUITAS', 1, 1, 0, 60, 10, false, 0, 0, 1, 1, 100000000, 50000000, true, 'BULANAN')`,
+        );
+
+        const gagalKosong = await ajukanPinjaman(db, id, {
+            kodeKredit: 'UJI_MJS', lama: 24, besar: 50_000_000, tglRealisasi: HARI, keterangan: 'uji agunan',
+        }, HARI);
+        assert.equal(gagalKosong.ok, false);
+        if (!gagalKosong.ok) assert.match(gagalKosong.error, /penghasilan dan agunan/);
+
+        const ok = await ajukanPinjaman(db, id, {
+            kodeKredit: 'UJI_MJS', lama: 24, besar: 50_000_000, tglRealisasi: HARI, keterangan: 'renovasi rumah',
+            agunan: {
+                tujuan: 'renovasi',
+                rencanaPenggunaan: 'Renovasi atap',
+                penghasilanBersih: 10_000_000,
+                kewajibanLain: 500_000,
+                jenisSertifikat: 'SHM',
+                noSertifikat: 'SHM-00991',
+                atasNama: 'Anggota Uji',
+                hubunganPemilik: 'anggota',
+                alamatAgunan: 'Jl. Melati No. 10',
+                nilaiPasarEstimasi: 150_000_000,
+            },
+        }, HARI);
+        assert.equal(ok.ok, true);
+        if (ok.ok) {
+            const ag = (await db.query('SELECT * FROM pinjaman_agunan WHERE pengajuan_id = $1', [ok.id])).rows[0];
+            assert.ok(ag, 'baris pinjaman_agunan terbentuk');
+            assert.equal(ag.tahap, 'verifikasi');
+            assert.equal(ag.jenis_sertifikat, 'SHM');
+            assert.equal(Number(ag.nilai_maks_ltv), 90_000_000);
+            assert.equal(Number(ag.dsr_persen), 28.54);
+        }
+    });
+});

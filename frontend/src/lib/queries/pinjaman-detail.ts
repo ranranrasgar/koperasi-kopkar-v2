@@ -22,11 +22,30 @@ export async function cariPinjaman(kata: string, grupBoleh: string[]) {
 export interface InfoPinjaman {
     id: number; persen_bunga: number; bunga_per: number; persen_adm: number; persen_provisi: number; persen_denda: number
     nama_kredit: string | null; group_pinjaman: string | null; status_staff: string | null; aktif: boolean; hp: string; kota: string
-    no_rek: string; deskripsi: string; jatuh_tempo: number
+    no_rek: string; deskripsi: string; jatuh_tempo: number; anuitas: boolean; pakai_agunan: boolean
+}
+export interface AgunanPinjamanDetail {
+    id: number
+    jenis_sertifikat: string | null
+    no_sertifikat: string | null
+    atas_nama: string | null
+    hubungan_pemilik: string | null
+    shgb_berlaku_sampai: string | null
+    alamat_agunan: string | null
+    nilai_pasar: number | null
+    nilai_maks_ltv: number | null
+    no_apht: string | null
+    tgl_apht: string | null
+    notaris: string | null
+    biaya_pengikatan: number
+    premi_asuransi: number
+    status_roya: "terikat" | "proses_roya" | "selesai"
+    tgl_roya: string | null
+    biaya_roya: number
 }
 export interface BarisJadwal { angsuran_ke: number; tanggal_angsuran: string; debit_pokok: number; debit_bunga: number; rp_adm: number; rp_provisi: number }
 export interface BarisBayar {
-    urut: number; angsuran_ke: number; tanggal_angsuran: string; no_bukti: string; deskripsi: string
+    urut: number; angsuran_ke: number; tanggal_angsuran: string; no_bukti: string; deskripsi: string; sumber_proses: string
     debit_pokok: number; debit_bunga: number; kredit_pokok: number; kredit_bunga: number; rp_adm: number; rp_provisi: number
 }
 
@@ -41,19 +60,24 @@ export async function detailPinjaman(no: string) {
     if (!ringkas) return null
     const [info] = await query<InfoPinjaman>(
         `SELECT p.id, p.persen_bunga, p.bunga_per, p.persen_adm, p.persen_provisi, p.persen_denda, jk.nama_kredit, jk.group_pinjaman, a.status_staff, a.aktif, a.hp, a.kota,
-                p.no_rek, p.deskripsi, p.jatuh_tempo
+                p.no_rek, p.deskripsi, p.jatuh_tempo, upper(COALESCE(jk.bunga_per, '')) = 'ANUITAS' AS anuitas, COALESCE(jk.pakai_agunan, false) AS pakai_agunan
            FROM pinjaman_tunai p JOIN anggota a ON a.id = p.anggota_id LEFT JOIN jenis_kredit jk ON jk.id = p.jenis_kredit_id WHERE p.no_pinjaman = $1`, [no])
-    const [jadwal, bayar] = await Promise.all([
+    const [jadwal, bayar, [agunan]] = await Promise.all([
         query<BarisJadwal>(
             `SELECT angsuran_ke, tanggal_angsuran, debit_pokok, debit_bunga, rp_adm, rp_provisi
                FROM pinjaman_tunai_rincian_tagih WHERE pinjaman_tunai_id = $1 ORDER BY angsuran_ke`, [info.id]),
         query<BarisBayar>(
-            `SELECT urut, angsuran_ke, tanggal_angsuran, no_bukti, deskripsi, debit_pokok, debit_bunga, kredit_pokok, kredit_bunga, rp_adm, rp_provisi
+            `SELECT urut, angsuran_ke, tanggal_angsuran, no_bukti, deskripsi, sumber_proses, debit_pokok, debit_bunga, kredit_pokok, kredit_bunga, rp_adm, rp_provisi
                FROM pinjaman_tunai_rincian WHERE pinjaman_tunai_id = $1 ORDER BY angsuran_ke, urut`, [info.id]),
+        query<AgunanPinjamanDetail>(
+            `SELECT id, jenis_sertifikat, no_sertifikat, atas_nama, hubungan_pemilik, shgb_berlaku_sampai::text AS shgb_berlaku_sampai,
+                    alamat_agunan, nilai_pasar, nilai_maks_ltv, no_apht, tgl_apht::text AS tgl_apht, notaris,
+                    biaya_pengikatan, premi_asuransi, status_roya, tgl_roya::text AS tgl_roya, biaya_roya
+               FROM pinjaman_agunan WHERE pinjaman_tunai_id = $1`, [info.id]),
     ])
     const [penutupan] = await query<{ alasan: string; oleh: string; pada: string; cicilan_sebelum: number }>(
         "SELECT alasan, oleh, pada::text, cicilan_sebelum FROM pinjaman_penutupan WHERE pinjaman_tunai_id = $1 AND dibatalkan_pada IS NULL", [info.id])
     const [batalCair] = await query<{ alasan: string; opr: string; waktu: string; no_bukti_pembalik: string }>(
         "SELECT alasan, opr, waktu::text AS waktu, no_bukti_pembalik FROM transaksi_koreksi WHERE jenis = 'pencairan' AND aksi = 'batal' AND no_bukti = $1", [no])
-    return { ringkas, info, jadwal, bayar, penutupan: penutupan ?? null, batalCair: batalCair ?? null }
+    return { ringkas, info, jadwal, bayar, penutupan: penutupan ?? null, batalCair: batalCair ?? null, agunan: agunan ?? null }
 }

@@ -45,6 +45,21 @@ Hampir semua halaman daftar (anggota, pinjaman, jurnal, COA, dan lain-lain) mema
 
 **Semua** menampilkan seluruh baris sampai **5.000 baris**. Untuk tabel yang lebih besar, misalnya Jurnal Umum atau Buku Simpanan tanpa filter, pilihan ini tertulis *Semua (maks. 5.000)*; persempit dulu dengan pencarian atau filter tanggal.
 
+## Penanda asal transaksi (Manual vs Posting Sistem)
+
+Semua daftar transaksi utama (**Buku Simpanan**, **Kartu Simpanan**, **Daftar Pinjaman**, **Detail Pinjaman**, **Buku Pinjaman**, **Daftar KPR**, **Detail KPR**, **Jurnal Umum**, **Jurnal Penyesuaian**, **Buku Besar**, **Bank Book**, dan **Penjualan Kantin**) menampilkan lencana **Asal** dan menyediakan filter **Asal Posting** agar pengurus cepat membedakan transaksi input manual dengan transaksi otomatis sistem:
+
+| Lencana | Arti |
+| --- | --- |
+| **Manual** | Diinput langsung oleh operator melalui form web (Simpanan, Pinjaman/Angsuran, Bank Book, Jurnal Umum/Penyesuaian, atau Kasir Kantin) |
+| **Sistem: Potongan Gaji** | Dibukukan otomatis dari proses Posting Potongan Gaji bulanan |
+| **Sistem: Online/Mobile** | Dicairkan dari pengajuan anggota via PWA/Mobile, pencairan Simpanan Sukarela online, tutup sesi kasir kantin, atau pesanan kantin anggota |
+| **Sistem: SHU/Tutup Buku** | Dibukukan oleh proses pembagian SHU atau Tutup Buku akhir tahun |
+| **Sistem: Batal/Koreksi** | Bukti pembalik dari Pembatalan Transaksi atau Jurnal Susulan di Audit Data |
+| **Data Lama (Desktop)** | Riwayat lama dari aplikasi desktop sebelum operasional penuh di sistem web (sebelum 30 Oktober 2026) |
+
+Di kotak filter **Asal Posting**, Anda juga bisa memilih **Semua Proses Sistem** untuk melihat seluruh transaksi otomatis gabungan sekaligus.
+
 ## Mencetak
 
 Tombol **Cetak** membuka dokumen sendiri di jendela baru (izinkan pop-up bila diblokir browser):

@@ -14,6 +14,8 @@ import { MAKS_SEMUA, ukuranHalaman } from "@/lib/halaman"
 import { useKolomTersimpan } from "@/lib/kolom-tersimpan"
 import type { BarisKpr } from "@/lib/queries/kpr"
 import { beriTahu } from "@/components/ui/Tanya"
+import { BadgeSumberProses } from "@/components/transaksi/BadgeSumberProses"
+import { FILTER_SUMBER_PROSES, labelSumberProses } from "@kopkar/backend/src/posting/sumber-proses.ts"
 
 interface Kolom {
     judul: string; nilai: (r: BarisKpr) => string | number; kanan?: boolean; tengah?: boolean; mono?: boolean; tebal?: boolean; warna?: string
@@ -40,6 +42,7 @@ const KOLOM: Kolom[] = [
     { judul: "Total Bayar", nilai: (r) => r.bayar + r.bayar_jasa, kanan: true, mono: true, tebal: true, jumlah: true },
     { judul: "Sisa Pokok", nilai: (r) => r.sisa, kanan: true, mono: true, tebal: true, jumlah: true },
     { judul: "Status", nilai: status, tengah: true },
+    { judul: "Asal", nilai: (r) => labelSumberProses(r.sumber_proses), tengah: true },
 ]
 const teksKolom = (k: Kolom, r: BarisKpr) => {
     if (k.teks) return k.teks(r)
@@ -49,7 +52,7 @@ const teksKolom = (k: Kolom, r: BarisKpr) => {
 const kelasIsian = "h-9 border border-outline-variant rounded-md px-3 py-0 text-sm bg-background text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
 const kelasAlat = "flex items-center gap-2 bg-surface text-on-surface border border-outline-variant px-4 py-2 rounded-md font-label-md text-sm hover:bg-surface-variant transition-colors"
 
-export interface FilterTampilKpr { keyword: string; kredit: string; bulan: string; tahun: string; status: string; aktif: string }
+export interface FilterTampilKpr { keyword: string; kredit: string; bulan: string; tahun: string; status: string; aktif: string; asal: string }
 
 /** Tampilan sama dengan Daftar Pinjaman. KPR sedikit, jadi semua baris hasil saringan dikirim ke sini lalu diurutkan dan dipotong per halaman di klien. */
 export function DaftarKpr({ data, filter, jenis, daftarTahun }: {
@@ -166,6 +169,10 @@ export function DaftarKpr({ data, filter, jenis, daftarTahun }: {
                             <option value="T">Anggota Non-aktif</option>
                             <option value="S">Semua Anggota</option>
                         </select>
+                        <select aria-label="Asal posting" value={f.asal} onChange={ganti("asal")} className={kelasIsian}>
+                            <option value="">Semua Asal</option>
+                            {FILTER_SUMBER_PROSES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                        </select>
                         <button type="submit" disabled={isLoading} className="flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-70">
                             <span className={`material-symbols-outlined text-[18px] ${isLoading ? "animate-spin" : ""}`}>{isLoading ? "refresh" : "filter_alt"}</span>
                             Terapkan
@@ -210,6 +217,8 @@ export function DaftarKpr({ data, filter, jenis, daftarTahun }: {
                                                 ? <Link href={`/dashboard/loans/kpr/${encodeURIComponent(row.no_pinjaman)}`} title="Lihat jadwal angsuran dan riwayat pembayaran" className="text-primary underline-offset-2 hover:underline">{row.no_pinjaman}</Link>
                                                 : k.judul === "Nama Anggota"
                                                 ? <>{row.nama}<div className="text-[11px] font-normal text-on-surface-variant mt-0.5 font-mono">{row.nik ?? "-"} | {row.kode_agt}</div></>
+                                                : k.judul === "Asal"
+                                                ? <BadgeSumberProses kode={row.sumber_proses} />
                                                 : teksKolom(k, row)}
                                         </td>
                                     ))}

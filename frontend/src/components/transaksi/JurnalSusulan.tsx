@@ -40,6 +40,14 @@ export function TombolJurnalSusulan({ no }: { no: string }) {
                 {r && (
                     <div className="space-y-3 text-sm">
                         <p>{formatTanggal(r.tanggal)} · {r.deskripsi}</p>
+                        {r.peringatan?.length > 0 && (
+                            <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 space-y-1">
+                                <p className="font-semibold">Perhatian sebelum menyimpan jurnal susulan:</p>
+                                <ul className="list-disc pl-4 space-y-1">
+                                    {r.peringatan.map((w, idx) => <li key={idx}>{w}</li>)}
+                                </ul>
+                            </div>
+                        )}
                         <div className="overflow-x-auto rounded-md border">
                             <table className="w-full">
                                 <thead className="bg-muted text-xs text-muted-foreground">

@@ -41,3 +41,33 @@ Koperasi Kopkar MJS 2000, v2: npm workspaces monorepo di atas PostgreSQL (hasil 
 - 16 tabel tidak dimigrasi (`SKIP_TABLES` di `database/postgres/mapping.mjs`: `absen`, `bukubesar`, `neraca_saldo`, ...); laporan diganti query langsung ke `jurnal_umum`. Absensi memakai tabel web `absensi_staff` (`anggota-web.sql`, `backend/src/absensi.ts`), khusus `status_staff` Staff.
 - Perubahan skema: ubah `mapping.mjs`, jalankan `generate-schema.mjs`, lalu `migrate.mjs`. Jangan edit `schema.sql` manual.
 - Password anggota di `app_user`: sebagian besar masih MD5 tanpa salt dari aplikasi lama; diganti bcrypt `$2y$` saat anggota login di PWA. Hanya PWA (akun milik anggota sendiri) yang boleh menulisnya, jangan dari form admin; satu-satunya pengecualian adalah password sementara dari User Mobile (`passwordSementaraAkun`, ikon kunci), yang menandai `app_user.wajib_ganti_password` sehingga PWA memaksa anggota menggantinya (`wajibMasuk` mengarahkan ke `/ganti-password`). `opr.password_hash` format `scrypt$salt$hash`.
+
+
+## 🧭 Pedoman Perilaku Koding (Karpathy Guidelines)
+
+> Sumber: https://github.com/multica-ai/andrej-karpathy-skills (turunan dari pengamatan Andrej Karpathy tentang kesalahan umum LLM saat menulis kode). **Ditambahkan, bukan menggantikan aturan di atas** - bila bentrok, aturan proyek di atas (batas 500 baris, catatan HANDOFF, sinkron antar proyek) yang berlaku. Bias pedoman ini ke arah hati-hati; untuk tugas sepele pakai penilaian sendiri.
+
+### 1. Pikir dulu sebelum menulis kode
+- Sebutkan asumsi secara eksplisit; bila ragu, tanya.
+- Bila ada beberapa tafsir, sampaikan semuanya - jangan memilih diam-diam.
+- Bila ada cara yang lebih sederhana, katakan; bantah bila perlu.
+- Bila ada yang tidak jelas, berhenti dan sebutkan apa yang membingungkan.
+
+### 2. Sederhana dulu
+- Kode paling sedikit yang menyelesaikan masalah; tidak ada yang spekulatif.
+- Tanpa fitur di luar permintaan, tanpa abstraksi untuk kode sekali pakai, tanpa "fleksibilitas" yang tidak diminta, tanpa penanganan galat untuk skenario mustahil.
+- Bila 200 baris bisa jadi 50, tulis ulang.
+
+### 3. Perubahan bedah (surgical)
+- Sentuh hanya yang perlu; jangan "memperbaiki" kode, komentar, atau format di sekitarnya, dan jangan merefaktor yang tidak rusak.
+- Ikuti gaya yang ada, walau Anda akan menulisnya lain.
+- Kode mati yang sudah ada dan tidak terkait: sebutkan, jangan hapus. Impor/variabel/fungsi yang menjadi yatim karena perubahan SENDIRI: hapus.
+- Ujinya: setiap baris yang berubah harus bisa ditelusuri ke permintaan pengguna.
+
+### 4. Eksekusi berbasis tujuan
+- Ubah tugas menjadi tujuan yang bisa diverifikasi (mis. "perbaiki bug" -> tulis uji yang mereproduksinya, lalu buat lulus; "refaktor X" -> uji lulus sebelum dan sesudah).
+- Untuk tugas bertahap, tulis rencana singkat dengan cara verifikasi tiap langkah.
+
+## Peraturan
+- Setiap mulai kerja kamu panggil saya "Kakang Prabu"
+- Gunakan Bahasa Sunda

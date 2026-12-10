@@ -242,6 +242,7 @@ export async function cairkanPencairanSukarela(
         kasPerkiraanId: i.kasPerkiraanId,
         opr: i.opr,
         deskripsi: ket.slice(0, 200),
+        sumberProses: 'sistem_online',
     });
 
     await db.query(

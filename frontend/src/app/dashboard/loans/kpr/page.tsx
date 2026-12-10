@@ -11,7 +11,7 @@ export default async function DaftarKprPage(props: PageProps<"/dashboard/loans/k
     const s = await props.searchParams
     const filter = {
         keyword: sp(s, "keyword").trim().slice(0, 60), kredit: sp(s, "kredit"), status: sp(s, "status"), aktif: sp(s, "aktif") || "Y",
-        bulan: sp(s, "bulan"), tahun: sp(s, "tahun"),
+        bulan: sp(s, "bulan"), tahun: sp(s, "tahun"), asal: sp(s, "asal"),
     }
     const [data, jenis, tahun] = await Promise.all([
         daftarKpr({ ...filter, bulan: parseInt(filter.bulan, 10) || 0, tahun: parseInt(filter.tahun, 10) || 0 }), jenisKpr(), tahunKpr(),

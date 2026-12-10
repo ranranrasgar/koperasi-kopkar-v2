@@ -12,10 +12,11 @@ export const GRUP_PINJAMAN = ["KOPERASI", "BANK / PIHAK LAIN", "KPR"]
 export const jenisKredit = (grup?: string) =>
     query<{ kode_kredit: string; nama_kredit: string; group_pinjaman: string; bunga_kredit: number; bunga_per: string;
         mak_cicilan: number; persen_adm: number; persen_provisi: number; jatuh_tempo: number; hide: boolean
-        kunci_staff: boolean; kunci_sisa: boolean; kunci_grade: boolean; maks_plafond: number; min_plafond: number }>(
+        kunci_staff: boolean; kunci_sisa: boolean; kunci_grade: boolean; maks_plafond: number; min_plafond: number; pakai_agunan: boolean }>(
         `SELECT kode_kredit, nama_kredit, group_pinjaman, bunga_kredit, bunga_per, mak_cicilan, persen_adm, persen_provisi, jatuh_tempo,
                 COALESCE(hide, false) AS hide, kunci_hanya_untuk_staff = 1 AS kunci_staff, kunci_jika_sisa = 1 AS kunci_sisa,
-                kunci_jika_melebihi_grade = 1 AS kunci_grade, COALESCE(maks_plafond, 0) AS maks_plafond, COALESCE(min_plafond, 0) AS min_plafond
+                kunci_jika_melebihi_grade = 1 AS kunci_grade, COALESCE(maks_plafond, 0) AS maks_plafond, COALESCE(min_plafond, 0) AS min_plafond,
+                COALESCE(pakai_agunan, false) AS pakai_agunan
            FROM jenis_kredit WHERE ($1::text IS NULL OR group_pinjaman = $1)
           ORDER BY COALESCE(hide, false), kode_kredit`, [grup && grup !== "All" ? grup : null])
 
@@ -24,7 +25,7 @@ export interface LaporanPinjamanRow {
     rp_pinjaman_pokok: number; rp_provisi: number; temp_total_plafond: number; temp_total_jasa: number
     temp_angs_per_bulan: number; lama_angsuran: number; jml_cicilan: number; sisa_cicilan: number
     jml_tunggakan: number | null; bayar_pokok: number; bayar_bunga: number; sisa_pokok: number; sisa_buku: number; lunas: boolean; kode_kredit: string | null
-    uang_muka: number; rp_adm: number; angs_pokok: number; angs_jasa: number; total_bayar: number; jatuh_tempo: string | null; opr: string | null
+    uang_muka: number; rp_adm: number; angs_pokok: number; angs_jasa: number; total_bayar: number; jatuh_tempo: string | null; opr: string | null; sumber_proses: string
 }
 
 /** Tahun realisasi yang ada datanya, terbaru dulu, untuk filter Daftar Pinjaman. */
@@ -50,6 +51,7 @@ export async function laporanPinjaman(s: SearchParams): Promise<PageData<Laporan
         aktif: sp(s, "aktif") === "S" ? null : sp(s, "aktif") !== "T",
         kredit: sp(s, "kredit"),
         status: parseInt(sp(s, "lunas") || "0", 10) || 0,
+        asal: sp(s, "asal"),
         urutKolom: sp(s, "sortBy") || null,
         urutArah: sp(s, "sortOrder") === "desc" ? "DESC" : "ASC",
         limit: pageSize,

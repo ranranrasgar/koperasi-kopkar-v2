@@ -8,7 +8,7 @@ Menu: **Angsuran & Pemantauan → Buku Pinjaman**. Fungsinya seperti **Buku Simp
 ## Mencari bukti
 
 1. Ketik nomor bukti, nomor pinjaman, kode anggota, KPK, atau nama.
-2. Saring dengan **Grup**, **Jenis**, **Dari Tanggal**, dan **Sampai Tanggal** bila perlu.
+2. Saring dengan **Grup**, **Jenis**, **Asal Posting**, **Dari Tanggal**, dan **Sampai Tanggal** bila perlu.
 3. Baris di bawah judul halaman menjumlahkan seluruh hasil saringan.
 
 Bawaannya terbaru dulu. **Cetak** dan **Ekspor** memuat seluruh hasil saringan. Tombol **Kolom** menampilkan kolom tambahan: Kode Agt, KPK, Grup, Adm, Provisi, Kas/Bank, dan Keterangan.
@@ -22,6 +22,7 @@ Bawaannya terbaru dulu. **Cetak** dan **Ekspor** memuat seluruh hasil saringan. 
 | Saldo Buku | Saldo buku pinjaman setelah pembayaran ini. Bisa berbeda dengan Sisa Pokok di Daftar Pinjaman, yang mengikuti jadwal |
 | Jurnal | **Belum** berarti bukti ini tidak punya jurnal. Perbaikannya ada di panduan **Audit Data** |
 | Status | **Dibatalkan** untuk angsuran yang dibatalkan, **Pembalik** untuk bukti pembatalannya |
+| Asal | Menandai asal transaksi: **Manual**, **Sistem: Potongan Gaji**, **Sistem: Online/Mobile**, **Sistem: Batal/Koreksi**, atau **Data Lama (Desktop)** |
 
 Klik **No. Pinjaman** untuk membuka detail pinjaman atau KPR. Ikon printer mencetak ulang kwitansi; baris pembatalan tidak punya kwitansi.
 

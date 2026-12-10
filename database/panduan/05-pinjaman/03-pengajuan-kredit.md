@@ -56,6 +56,15 @@ Menyetujui pengajuan **belum mencairkan uang**. Tidak ada jurnal yang terbentuk 
 
 Selama pengajuan yang disetujui belum dicairkan, jenis pinjaman yang memakai **Kunci jika belum lunas** tidak bisa diajukan lagi oleh anggota itu. Tandanya hilang begitu pinjaman tunai jenis yang sama dicairkan untuk anggota tersebut, baik lewat tombol **Cairkan** maupun lewat form pencairan biasa. Bila pengajuan tidak jadi dicairkan, tekan **Batalkan** pada barisnya: status menjadi Ditolak, anggota dikabari, dan kuncinya terbuka.
 
+## Verifikasi Pinjaman Beragunan (MJS Sejahtera)
+
+Untuk pengajuan produk yang menggunakan centang **Pakai Agunan** (seperti **MJS Sejahtera**), jendela tinjauan menampilkan **Panel Verifikasi Beragunan** berisi:
+
+- **Berkas Persyaratan:** Lihat atau unduh dokumen yang diunggah anggota (KTP, slip gaji, sertifikat SHM/SHGB, foto objek agunan, KK/buku nikah, RAB/usaha).
+- **Kalkulator DSR (Maks. 35%):** Masukkan penghasilan bersih terverifikasi dan kewajiban luar koperasi; sistem menjumlahkannya bersama angsuran koperasi aktif dan angsuran pengajuan ini untuk memeriksa batas **DSR ≤ 35%**.
+- **Appraisal Agunan & LTV (Maks. 60%):** Masukkan nilai pasar hasil taksiran survei, nama penilai, dan tanggal penilaian untuk menghitung **LTV ≤ 60%**.
+- **Tahap Proses & Notifikasi:** Perbarui tahap pengajuan (*Verifikasi Berkas → Appraisal Agunan → Pengikatan APHT & Notaris → Siap Dicairkan*, atau *Ditolak*) beserta catatan analis, dan kirim notifikasi Push & Email progres ke aplikasi anggota.
+
 ## Email anggota di tinjauan
 
 Di bagian atas jendela **Lihat** tampil email akun aplikasi anggota dan statusnya: *Terverifikasi*, *Belum diverifikasi*, atau *Belum ada*. Notifikasi lewat **email** (keputusan pengajuan, informasi pencairan) hanya sampai ke email yang sudah terverifikasi; notifikasi di HP anggota tetap sampai.

@@ -1,6 +1,7 @@
 import type { Db } from '../db.ts';
 import { postJournal } from './journal.ts';
 import { fromUnits, toUnits } from './money.ts';
+import type { SumberProses } from './sumber-proses.ts';
 
 export interface SimpananInput {
     kodeAgt: string;
@@ -10,6 +11,7 @@ export interface SimpananInput {
     kasPerkiraanId: number | string; // akun kas/bank tempat uang masuk atau keluar
     opr: string;
     deskripsi?: string | null;
+    sumberProses?: SumberProses;
 }
 
 export interface SimpananResult {
@@ -42,19 +44,20 @@ async function post(db: Db, tipe: 'setor' | 'ambil', i: SimpananInput): Promise<
 
     const urut = Number((await db.query("SELECT nextval('seq_simpanan_urut') v")).rows[0].v);
     const noBukti = `${tipe === 'setor' ? 'SMPM' : 'SMPK'}-${i.tanggal.slice(2, 4)}${i.tanggal.slice(5, 7)}-${urut}`;
+    const sumberProses = i.sumberProses ?? 'manual';
     const ins = await db.query<{ id: string }>(
         `INSERT INTO simpanan (urut, no_bukti, jenis_simpanan, kode_agt, tgl_transaksi, jam_transaksi, deskripsi, persen_laba,
-            rp_setoran, rp_pengambilan, rp_saldo, opr, anggota_id, jenis_simpanan_id, kas_perkiraan_id)
-         VALUES ($1,$2,$3,$4,$5,LOCALTIME(0),$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+            rp_setoran, rp_pengambilan, rp_saldo, opr, anggota_id, jenis_simpanan_id, kas_perkiraan_id, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,LOCALTIME(0),$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
         [urut, noBukti, i.jenisSimpanan, i.kodeAgt, i.tanggal, i.deskripsi ?? null, js.rows[0].persen_laba,
          tipe === 'setor' ? fromUnits(jumlah) : '0', tipe === 'ambil' ? fromUnits(jumlah) : '0', fromUnits(saldoBaru),
-         i.opr, a.rows[0].id, js.rows[0].id, i.kasPerkiraanId]);
+         i.opr, a.rows[0].id, js.rows[0].id, i.kasPerkiraanId, sumberProses]);
 
     const ket = `${tipe === 'setor' ? 'Setoran' : 'Pengambilan'} ${js.rows[0].nama_simpanan} a/n: ${a.rows[0].nama}/${a.rows[0].nik}`;
     const akunKas = kas.rows[0].kode_perkiraan, akunSimpanan = js.rows[0].kode_perkiraan;
     await postJournal(db, {
         nomorBukti: noBukti, tanggal: i.tanggal, deskripsi: ket, opr: i.opr,
-        sumberTipe: 'simpanan', sumberId: ins.rows[0].id,
+        sumberTipe: 'simpanan', sumberId: ins.rows[0].id, sumberProses,
         lines: tipe === 'setor'
             ? [{ kodePerkiraan: akunKas, debit: fromUnits(jumlah) }, { kodePerkiraan: akunSimpanan, kredit: fromUnits(jumlah) }]
             : [{ kodePerkiraan: akunSimpanan, debit: fromUnits(jumlah) }, { kodePerkiraan: akunKas, kredit: fromUnits(jumlah) }],

@@ -62,7 +62,7 @@ docker compose up -d db
 docker compose run --rm -w /app admin npm run backup -- --ke /backup
 
 echo "==> 5/6 Pasang tabel, indeks, pengaturan, dan data baru"
-for s in anggota:pasang indeks:pasang pengaturan:pasang shu:pasang sequences:pasang panduan:pasang; do
+for s in anggota:pasang indeks:pasang pengaturan:pasang sumber-proses:pasang shu:pasang sequences:pasang perbaikan:ocbc-bri-2026 panduan:pasang; do
     docker compose run --rm -w /app admin npm run "$s"
 done
 

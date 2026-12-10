@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createPool, withTx, type Db } from '../src/db.ts';
 import { postJournal } from '../src/posting/journal.ts';
 import { batalSimpanan } from '../src/posting/koreksi.ts';
+import { bayarAngsuran, cairkanPinjaman } from '../src/posting/pinjaman.ts';
 import { setorSimpanan } from '../src/posting/simpanan.ts';
 import { alasanTerkunci, alasanTolakHapus, bacaJurnalUmum, hapusBarisJurnal, hapusJurnalUmum, hapusSemuaBarisKosong, postJurnalUmum, STATUS_PENYESUAIAN, tandaiPenyesuaian, ubahJurnalUmum } from '../src/posting/jurnal-umum.ts';
 
@@ -32,11 +33,11 @@ test('jurnal umum: nomor JU baru, tahun berawalan JU, keterangan per baris, seim
             { kodePerkiraan: '1.1.01.21', kredit: '251500' },
         ] });
         assert.match(res.nomorBukti, /^JU\/261022\/\d+$/);
-        const rows = (await db.query(`SELECT tahun, deskripsi, debit_jurnalumum d, kredit_jurnalumum k, sumber_tipe, sumber_id
+        const rows = (await db.query(`SELECT tahun, deskripsi, debit_jurnalumum d, kredit_jurnalumum k, sumber_tipe, sumber_id, sumber_proses
             FROM jurnal_umum WHERE nomor_bukti = $1 ORDER BY urutan`, [res.nomorBukti])).rows;
         assert.deepEqual(rows, [
-            { tahun: 'JU261022', deskripsi: 'BEBAN LISTRIK OKTOBER', d: '251500.0000', k: '0.0000', sumber_tipe: 'jurnal', sumber_id: null },
-            { tahun: 'JU261022', deskripsi: 'Beban listrik', d: '0.0000', k: '251500.0000', sumber_tipe: 'jurnal', sumber_id: null },
+            { tahun: 'JU261022', deskripsi: 'BEBAN LISTRIK OKTOBER', d: '251500.0000', k: '0.0000', sumber_tipe: 'jurnal', sumber_id: null, sumber_proses: 'manual' },
+            { tahun: 'JU261022', deskripsi: 'Beban listrik', d: '0.0000', k: '251500.0000', sumber_tipe: 'jurnal', sumber_id: null, sumber_proses: 'manual' },
         ]);
         // Nomor sequence selalu di atas nomor JU lama, jadi tidak menimpa jurnal desktop.
         const maxLama = (await db.query(`SELECT MAX(substring(nomor_bukti FROM '[0-9]+$')::bigint) m FROM jurnal_umum
@@ -78,15 +79,15 @@ test('jurnal umum: baca, ubah, hapus', async () => {
 test('bukti dari transaksi lain (bukan JU/JP/BB) bisa diubah dan dihapus; asal transaksinya tetap', async () => {
     await inTx(async (db) => {
         const nomor = 'SMPK-3104-999001';
-        await postJournal(db, { nomorBukti: nomor, tanggal: '2031-04-01', deskripsi: 'Setoran', opr: 'uji', sumberTipe: 'simpanan', sumberId: 77, tahunPrefix: 'SMPK',
+        await postJournal(db, { nomorBukti: nomor, tanggal: '2031-04-01', deskripsi: 'Setoran', opr: 'uji', sumberTipe: 'simpanan', sumberId: 77, tahunPrefix: 'SMPK', sumberProses: 'sistem_potongan',
             lines: [{ kodePerkiraan: '1.1.01.21', debit: '1000' }, { kodePerkiraan: '5.1.00.95', kredit: '1000' }] });
         assert.equal(alasanTerkunci(nomor), null);
         assert.match(alasanTerkunci('TBT/251231/001') ?? '', /tutup buku/);
         assert.equal((await bacaJurnalUmum(db, nomor))?.terkunci, null);
         await ubahJurnalUmum(db, nomor, { tanggal: '2031-04-01', deskripsi: 'Setoran koreksi', opr: 'uji',
             lines: [{ kodePerkiraan: '1.1.01.21', debit: '1500' }, { kodePerkiraan: '5.1.00.95', kredit: '1500' }] });
-        const baris = (await db.query('SELECT tahun, sumber_tipe, sumber_id::text sid, debit_jurnalumum d FROM jurnal_umum WHERE nomor_bukti = $1 ORDER BY urutan', [nomor])).rows;
-        assert.deepEqual(baris.map((r) => [r.tahun, r.sumber_tipe, r.sid, Number(r.d)]), [['SMPK310401', 'simpanan', '77', 1500], ['SMPK310401', 'simpanan', '77', 0]]);
+        const baris = (await db.query('SELECT tahun, sumber_tipe, sumber_id::text sid, sumber_proses, debit_jurnalumum d FROM jurnal_umum WHERE nomor_bukti = $1 ORDER BY urutan', [nomor])).rows;
+        assert.deepEqual(baris.map((r) => [r.tahun, r.sumber_tipe, r.sid, r.sumber_proses, Number(r.d)]), [['SMPK310401', 'simpanan', '77', 'sistem_potongan', 1500], ['SMPK310401', 'simpanan', '77', 'sistem_potongan', 0]]);
         await hapusJurnalUmum(db, nomor);
         assert.equal(await bacaJurnalUmum(db, nomor), null);
     });
@@ -204,5 +205,30 @@ test('jurnal transaksi yang masih ada tidak bisa dihapus; pasangan batal terkunc
             await gagal(() => ubahJurnalUmum(db, no, { tanggal: '2026-11-06', deskripsi: 'x', opr: 'uji',
                 lines: [{ kodePerkiraan: '1.1.01.41', debit: '1' }, { kodePerkiraan: '5.1.00.95', kredit: '1' }] }), /pembatalan/);
         }
+    });
+});
+
+test('ubahJurnalUmum menyelaraskan kas_perkiraan_id di rincian pinjaman dan simpanan', async () => {
+    const a = (await pool.query('SELECT kode_agt FROM anggota WHERE aktif AND rp_grade >= 1000000 ORDER BY id LIMIT 1')).rows[0].kode_agt;
+    await inTx(async (db) => {
+        const kas = Object.fromEntries((await db.query<{ id: string; kode_perkiraan: string }>(
+            "SELECT id, kode_perkiraan FROM perkiraan WHERE kode_perkiraan IN ('1.1.01.31', '1.1.01.41')")).rows.map((r) => [r.kode_perkiraan, r.id]));
+        const c = await cairkanPinjaman(db, { kodeAgt: a, kodeKredit: 'C01', tglPinjaman: '2026-11-06', pokok: 1000000, lama: 6, kasPerkiraanId: kas['1.1.01.31'], opr: 'uji' });
+        const angs = await bayarAngsuran(db, { noPinjaman: c.noPinjaman, tanggal: '2026-11-10', kasPerkiraanId: kas['1.1.01.31'], opr: 'uji' });
+        const simp = await setorSimpanan(db, { kodeAgt: a, jenisSimpanan: '03', tanggal: '2026-11-10', jumlah: 50000, kasPerkiraanId: kas['1.1.01.31'], opr: 'uji' });
+
+        for (const no of [angs.noBukti, simp.noBukti]) {
+            const j = await bacaJurnalUmum(db, no);
+            assert.ok(j);
+            await ubahJurnalUmum(db, no, {
+                tanggal: j.tanggal, deskripsi: j.deskripsi, noReff: j.noReff, opr: 'uji',
+                lines: j.baris.map((b) => ({
+                    kodePerkiraan: b.kodePerkiraan === '1.1.01.31' ? '1.1.01.41' : b.kodePerkiraan,
+                    debit: b.debit, kredit: b.kredit, deskripsi: b.deskripsi,
+                })),
+            });
+        }
+        assert.equal((await db.query('SELECT kas_perkiraan_id FROM pinjaman_tunai_rincian WHERE no_bukti = $1', [angs.noBukti])).rows[0].kas_perkiraan_id, kas['1.1.01.41']);
+        assert.equal((await db.query('SELECT kas_perkiraan_id FROM simpanan WHERE no_bukti = $1', [simp.noBukti])).rows[0].kas_perkiraan_id, kas['1.1.01.41']);
     });
 });

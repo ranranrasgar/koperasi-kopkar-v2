@@ -41,6 +41,14 @@ Keterangan tambahan bisa muncul di bawah ringkasan:
 - **Ditutup tanpa jurnal**: siapa yang menutup, kapan, dan alasannya.
 - **Pencairan dibatalkan**: nomor pembalik dan alasannya.
 
+## Info Agunan, Roya, & Pelunasan Dipercepat
+
+Untuk pinjaman beragunan (**MJS Sejahtera**) atau metode **ANUITAS**, tersedia kartu **Info Agunan, APHT & Status Roya**:
+
+- Menampilkan rincian sertifikat (SHM/SHGB), nilai taksiran & batas LTV 60%, nomor & tanggal akta APHT, nama notaris, serta status roya (*Terikat APHT → Proses Roya → Roya Selesai*).
+- **Pelunasan Dipercepat (Tanpa Penalti):** Tombol untuk melunasi pinjaman sebelum jatuh tempo. Sistem menghitung **Sisa Pokok Buku** ditambah **Jasa Berjalan prorata** s/d tanggal lunas (tanpa penalti 0%), memposting jurnal pelunasan, menandai pinjaman **Lunas**, dan mengubah status roya menjadi *Proses Roya*.
+- Operator berwenang dapat memperbarui status roya hingga **Roya Selesai** beserta tanggal penyerahan sertifikat dan biaya roya.
+
 ## Tab Jadwal Angsuran dan Riwayat Pembayaran
 
 **Jadwal Angsuran** berisi semua angsuran dari awal sampai akhir, dengan status per baris:

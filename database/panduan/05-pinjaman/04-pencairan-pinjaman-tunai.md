@@ -3,7 +3,7 @@ judul: Pencairan pinjaman tunai
 ringkasan: Memilih anggota dan membaca riwayatnya, jenis kredit yang sesuai, batas plafon, pratinjau jadwal, data dan jurnal yang terbentuk, serta informasi yang dikirim ke anggota.
 menu: /dashboard/loans/create-cash
 ---
-Menu: **Pinjaman Tunai → Input Pinjaman Tunai**. Membutuhkan izin pencairan pinjaman koperasi dan/atau bank. Jenis pinjaman yang tampil hanya yang grupnya Anda izinkan.
+Menu: **Pinjaman Tunai → Input Pinjaman**. Membutuhkan izin pencairan pinjaman koperasi dan/atau bank. Jenis pinjaman yang tampil hanya yang grupnya Anda izinkan.
 
 ## Syarat sebelum mencairkan
 
@@ -54,7 +54,15 @@ Riwayat ini alat bantu keputusan; sistem tidak menolak pencairan hanya karena ri
 | Data pinjaman | Anggota, jenis, pokok, lama, bunga, adm, provisi, tanggal jatuh tempo |
 | Rincian | Satu baris *PENCAIRAN PINJAMAN* berisi pokok dan total jasa |
 | Jadwal tagih | Satu baris per angsuran: pokok, jasa, adm/provisi (angsuran 1), tanggal jatuh tempo |
-| Jurnal | **Debit** akun piutang jenis pinjaman, **Kredit** akun pencairan yang dipilih (kas/bank atau hutang), sebesar **pokok** |
+| Jurnal | **Debit** akun piutang jenis pinjaman, **Kredit** akun pencairan yang dipilih (kas/bank atau hutang), sebesar **pokok**. Khusus metode **ANUITAS**, biaya adm dipotong saat pencairan: **Kredit** kas sebesar *pokok − adm* dan **Kredit** akun pendapatan adm |
+
+## Pencairan Pinjaman Beragunan & Anuitas (MJS Sejahtera)
+
+Untuk jenis pinjaman dengan centang **Pakai Agunan** dan metode **ANUITAS**:
+
+- Form pencairan menampilkan panel **Pengikatan APHT / Notaris & Asuransi** (Nomor Akta APHT, Tanggal Pengikatan, Nama Notaris/PPAT, Biaya Pengikatan, Premi Asuransi, serta kotak konfirmasi kelengkapan pengikatan).
+- **Biaya Adm 1%** dipungut langsung saat pencairan (memotong dana bersih yang ditransfer ke anggota), sehingga jadwal tagihan bulanan hanya berisi pokok dan jasa anuitas.
+- Jadwal tagih (`pinjaman_tunai_rincian_tagih`) memakai perhitungan anuitas (angsuran tetap, porsi jasa menurun seiring sisa pokok) dan data agunan otomatis tertaut ke nomor pinjaman dengan tahap berubah menjadi **Cair**.
 
 Contoh C01 Rp 6.000.000 dari Bank OCBC NISP:
 

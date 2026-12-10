@@ -23,6 +23,14 @@ Kartu hijau di bagian atas form menampilkan **batas maksimal pinjaman** untuk je
 
 Mengisi nominal di atas batas menampilkan pesan merah dan pengajuan ditolak. Lama pinjaman dibatasi maksimal cicilan jenis itu, dan simulasi angsuran memakai jasa, adm, dan provisi dari ketentuan jenis tersebut.
 
+## Pinjaman beragunan dan anuitas (MJS Sejahtera)
+
+Untuk produk pinjaman beragunan dengan perhitungan **Anuitas**:
+
+- **Simulasi Anuitas:** Total angsuran bulanan tetap hingga lunas; porsi jasa dihitung dari sisa pokok sehingga porsi pokok membesar setiap bulan. Biaya administrasi dipotong saat pencairan.
+- **Data Penghasilan & Agunan:** Isikan tujuan penggunaan dana, penghasilan bersih bulanan (acuan rasio DSR maksimal 35%), dan detail sertifikat agunan (**SHM** atau **SHGB**) beserta alamat objeknya.
+- **Dokumen Persyaratan:** Lampirkan berkas wajib berupa KTP pemohon/pasangan, slip gaji 3 bulan terakhir, scan sertifikat, dan foto agunan (format PDF/JPG/PNG/WEBP, maksimal 5 MB per berkas).
+
 ## Setelah diajukan
 
-Status pengajuan (Menunggu, Disetujui, Ditolak) tampil di daftar **Pengajuan saya**, dan keputusannya dikabari lewat notifikasi. Satu jenis pinjaman hanya bisa punya satu pengajuan yang menunggu.
+Status pengajuan (Menunggu, Disetujui, Ditolak) tampil di daftar **Pengajuan saya**, dan keputusannya dikabari lewat notifikasi. Khusus pengajuan beragunan, tersedia pelacak tahapan proses (*Verifikasi → Appraisal → APHT → Siap Cair → Cair*). Satu jenis pinjaman hanya bisa punya satu pengajuan yang menunggu.

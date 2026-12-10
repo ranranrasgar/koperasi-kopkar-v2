@@ -1,13 +1,13 @@
 "use client"
 
 import { useActionState, useMemo, useState } from "react"
-import { ArrowRight, Check, ChevronDown, CircleCheckBig, Info, LoaderCircle, Minus, Plus, ShieldCheck, TriangleAlert } from "lucide-react"
+import { ArrowRight, Check, ChevronDown, CircleCheckBig, FileUp, Info, LoaderCircle, Minus, Plus, ShieldCheck, TriangleAlert } from "lucide-react"
 import { estimasiAngsuran } from "@kopkar/backend/src/anggota/pengajuan-hitung.ts"
 import { ajukanAction } from "@/app/actions/pengajuan"
 import { rupiah, tanggal } from "@/lib/format"
 
 export interface Produk {
-    kode: string; nama: string; persenBunga: string; perAngsuran: boolean; maksCicilan: number
+    kode: string; nama: string; persenBunga: string; perAngsuran: boolean; anuitas: boolean; pakaiAgunan: boolean; maksCicilan: number
     persenAdm: string; persenProvisi: string
     /** Batas plafond untuk anggota ini pada jenis ini (rupiah) dan asalnya; null = tidak dibatasi. Grade diutamakan atas Maksimal Plafond. */
     batas: number | null; sumberBatas: "grade" | "maksimal" | null; minPlafond: number
@@ -22,9 +22,22 @@ const persen = (p: string) => `${Number(p).toLocaleString("id-ID")}%`
 
 const BATAS_GESER = 100_000_000 // batas atas slider bila jenis tidak dibatasi plafon (isian angka tetap bebas sampai batas server)
 const LANGKAH_GESER = 500_000
-const NOMINAL_CEPAT = [5, 10, 15, 25, 50, 100].map((j) => j * 1_000_000)
+const NOMINAL_CEPAT = [5, 10, 15, 25, 50, 60, 75, 80, 100].map((j) => j * 1_000_000)
 const TENOR_UMUM = [3, 6, 12, 18, 24, 36, 48, 60]
 const KEPERLUAN = ["Renovasi rumah", "Biaya pendidikan", "Keperluan medis", "Modal usaha", "Kendaraan", "Kebutuhan keluarga"]
+const TUJUAN_AGUNAN = [
+    { k: "renovasi", l: "Renovasi / Pembangunan Rumah" },
+    { k: "usaha", l: "Modal Usaha Produktif" },
+    { k: "keluarga", l: "Kebutuhan Keluarga" },
+]
+const DOKUMEN_INPUT: { key: string; label: string; wajib: boolean; ket: string }[] = [
+    { key: "ktp", label: "KTP Pemohon & Pasangan", wajib: true, ket: "Foto/PDF KTP yang masih berlaku" },
+    { key: "slip_gaji", label: "Slip Gaji 3 Bulan Terakhir", wajib: true, ket: "Bukti penghasilan rutin bulanan" },
+    { key: "sertifikat", label: "Sertifikat Agunan (SHM / SHGB)", wajib: true, ket: "Halaman utama & detail kepemilikan" },
+    { key: "foto_agunan", label: "Foto Objek Agunan", wajib: true, ket: "Tampak depan rumah/tanah & jalan" },
+    { key: "kk_nikah", label: "Kartu Keluarga / Buku Nikah", wajib: false, ket: "Wajib bila sertifikat atas nama pasangan" },
+    { key: "rab_usaha", label: "RAB Renovasi / Dokumen Usaha", wajib: false, ket: "Pendukung tujuan penggunaan dana" },
+]
 
 /**
  * Form pengajuan kredit. Validasi di sini hanya membantu anggota; semua aturan dicek ulang di server
@@ -42,9 +55,30 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
     const [periksa, setPeriksa] = useState(false)
     const [selesaiDilihat, setSelesaiDilihat] = useState(false)
 
+    // Isian khusus pinjaman beragunan (pakaiAgunan)
+    const [tujuan, setTujuan] = useState("renovasi")
+    const [rencanaPenggunaan, setRencanaPenggunaan] = useState("")
+    const [penghasilanTeks, setPenghasilanTeks] = useState("")
+    const [kewajibanTeks, setKewajibanTeks] = useState("")
+    const [jenisSertifikat, setJenisSertifikat] = useState("SHM")
+    const [noSertifikat, setNoSertifikat] = useState("")
+    const [atasNama, setAtasNama] = useState("")
+    const [hubunganPemilik, setHubunganPemilik] = useState("anggota")
+    const [shgbBerlakuSampai, setShgbBerlakuSampai] = useState("")
+    const [alamatAgunan, setAlamatAgunan] = useState("")
+    const [luasTanah, setLuasTanah] = useState("")
+    const [luasBangunan, setLuasBangunan] = useState("")
+    const [nilaiPasarTeks, setNilaiPasarTeks] = useState("")
+    const [dokNama, setDokNama] = useState<Record<string, string>>({})
+
     const p = produk.find((x) => x.kode === kode)
     const besar = Number(besarTeks.replace(/\D/g, "") || "0")
+    const penghasilanBersih = Number(penghasilanTeks.replace(/\D/g, "") || "0")
+    const kewajibanLain = Number(kewajibanTeks.replace(/\D/g, "") || "0")
+    const nilaiPasarEstimasi = Number(nilaiPasarTeks.replace(/\D/g, "") || "0")
     const est = useMemo(() => (p ? estimasiAngsuran(p, besar, lama) : null), [p, besar, lama])
+    const dsrPersen = penghasilanBersih > 0 && est ? ((est.berikutnya + kewajibanLain) / penghasilanBersih) * 100 : null
+    const ltvMaksEstimasi = nilaiPasarEstimasi > 0 ? Math.round(nilaiPasarEstimasi * 0.6) : null
     const batas = p?.batas ?? null
     const minPlafond = p?.minPlafond ?? 0
     const lewatGrade = batas !== null && besar > batas
@@ -52,7 +86,15 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
     const sudahMenunggu = !!p && namaMenunggu.includes(p.nama)
     const tglSah = tgl >= hariIni && tgl <= batasTanggal
     const lamaSah = !!p && lama >= 1 && lama <= p.maksCicilan
-    const bisaPeriksa = !!p && besar > 0 && lamaSah && !lewatGrade && !kurangMin && tglSah && !sudahMenunggu && !p.belumLunas
+    const agunanLengkap = !p?.pakaiAgunan || (
+        penghasilanBersih > 0
+        && noSertifikat.trim().length > 0
+        && atasNama.trim().length > 0
+        && alamatAgunan.trim().length > 0
+        && (jenisSertifikat !== "SHGB" || shgbBerlakuSampai > hariIni)
+    )
+    const dokumenLengkap = !p?.pakaiAgunan || DOKUMEN_INPUT.filter((d) => d.wajib).every((d) => Boolean(dokNama[d.key]))
+    const bisaPeriksa = !!p && besar > 0 && lamaSah && !lewatGrade && !kurangMin && tglSah && !sudahMenunggu && !p.belumLunas && agunanLengkap && dokumenLengkap
 
     // Daftar kelayakan: hanya aturan yang benar-benar dicek sistem (null = belum bisa dinilai).
     const syarat: { ok: boolean | null; judul: string; ket: string }[] = [
@@ -70,6 +112,18 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
         { ok: tglSah, judul: "Tanggal realisasi sah", ket: "Mulai hari ini sampai paling lambat satu tahun ke depan." },
         ...(p?.kunciSisa ? [{ ok: !p.belumLunas, judul: "Tidak ada pinjaman jenis ini yang belum lunas",
             ket: p.belumLunas ? "Lunasi dulu pinjaman jenis ini yang masih berjalan (atau tunggu pencairannya) sebelum mengajukan lagi." : "Jenis ini hanya bisa diajukan bila pinjaman sejenis sudah lunas." }] : []),
+        ...(p?.pakaiAgunan ? [
+            {
+                ok: agunanLengkap,
+                judul: "Data penghasilan & agunan (SHM/SHGB)",
+                ket: agunanLengkap ? "Data penghasilan, sertifikat, dan alamat objek agunan sudah lengkap." : "Lengkapi penghasilan bersih, nomor/pemilik sertifikat, dan alamat agunan.",
+            },
+            {
+                ok: dokumenLengkap,
+                judul: "Dokumen persyaratan wajib (4 berkas)",
+                ket: dokumenLengkap ? "KTP, slip gaji, sertifikat, dan foto agunan sudah dilampirkan." : "Unggah KTP, slip gaji, sertifikat, dan foto agunan.",
+            },
+        ] : []),
         { ok: !sudahMenunggu, judul: "Belum ada pengajuan sejenis yang menunggu", ket: sudahMenunggu ? "Tunggu keputusan pengurus untuk pengajuan sebelumnya." : "Satu pengajuan per jenis dalam satu waktu." },
     ]
     const siap = syarat.filter((s) => s.ok === true).length
@@ -102,7 +156,10 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
     const ubahJenis = (k: string) => {
         setKode(k)
         const baru = produk.find((x) => x.kode === k)
-        if (baru && lama > baru.maksCicilan) setLama(baru.maksCicilan)
+        if (baru) {
+            if (baru.anuitas && lama < 24 && baru.maksCicilan >= 24) setLama(24)
+            else if (lama > baru.maksCicilan) setLama(baru.maksCicilan)
+        }
     }
     const kepala = (t: string) => <h2 className="text-[0.9375rem] font-semibold">{t}</h2>
 
@@ -114,9 +171,27 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
             <input type="hidden" name="lama" value={lama} />
             <input type="hidden" name="tanggal" value={tgl} />
             <input type="hidden" name="keterangan" value={ket} />
-
-            {!periksa ? (
+            {p?.pakaiAgunan && (
                 <>
+                    <input type="hidden" name="pakai_agunan" value="1" />
+                    <input type="hidden" name="tujuan" value={tujuan} />
+                    <input type="hidden" name="rencana_penggunaan" value={rencanaPenggunaan} />
+                    <input type="hidden" name="penghasilan_bersih" value={penghasilanBersih} />
+                    <input type="hidden" name="kewajiban_lain" value={kewajibanLain} />
+                    <input type="hidden" name="jenis_sertifikat" value={jenisSertifikat} />
+                    <input type="hidden" name="no_sertifikat" value={noSertifikat} />
+                    <input type="hidden" name="atas_nama" value={atasNama} />
+                    <input type="hidden" name="hubungan_pemilik" value={hubunganPemilik} />
+                    <input type="hidden" name="shgb_berlaku_sampai" value={shgbBerlakuSampai} />
+                    <input type="hidden" name="alamat_agunan" value={alamatAgunan} />
+                    <input type="hidden" name="luas_tanah" value={luasTanah} />
+                    <input type="hidden" name="luas_bangunan" value={luasBangunan} />
+                    <input type="hidden" name="nilai_pasar_estimasi" value={nilaiPasarEstimasi} />
+                </>
+            )}
+
+            {/* Langkah 1 tetap di DOM (hidden saat periksa) agar <input type="file"> ikut terkirim di FormData. */}
+            <div className={periksa ? "hidden" : "space-y-7"}>
                     <Langkah n={1} judul="Simulasi dan kebutuhan dana" />
 
                     <div className="hero relative overflow-hidden rounded-[var(--radius-kartu)] p-5">
@@ -147,9 +222,10 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
                         </Pilihan>
                         {p && (
                             <p className="text-xs leading-relaxed text-redup">
-                                Jasa {persen(p.persenBunga)} {p.perAngsuran ? "per bulan" : "sekali"} · maks. {p.maksCicilan} bulan
+                                Jasa {persen(p.persenBunga)} {p.anuitas ? "anuitas / bulan" : p.perAngsuran ? "per bulan" : "sekali"} · maks. {p.maksCicilan} bulan
                                 {Number(p.persenAdm) > 0 && ` · adm ${persen(p.persenAdm)}`}
                                 {Number(p.persenProvisi) > 0 && ` · provisi ${persen(p.persenProvisi)}`}
+                                {p.pakaiAgunan && " · dengan agunan SHM/SHGB"}
                             </p>
                         )}
                         {p?.belumLunas && <p className="text-xs font-medium text-keluar">Anda masih punya pinjaman {p.nama} yang belum lunas atau menunggu pencairan. Jenis ini bisa diajukan lagi setelah lunas.</p>}
@@ -158,7 +234,7 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
                     <section className="space-y-3">
                         <div className="flex items-center justify-between gap-3">
                             <label htmlFor="besar" className="text-[0.9375rem] font-semibold">Jumlah pengajuan</label>
-                            {p && <span className="rounded-full bg-masuk/15 px-2.5 py-1 text-[0.6875rem] font-semibold text-masuk">Jasa {persen(p.persenBunga)} {p.perAngsuran ? "/ bln" : "flat"}</span>}
+                            {p && <span className="rounded-full bg-masuk/15 px-2.5 py-1 text-[0.6875rem] font-semibold text-masuk">Jasa {persen(p.persenBunga)} {p.anuitas ? "/ bln (Anuitas)" : p.perAngsuran ? "/ bln" : "flat"}</span>}
                         </div>
                         <div className="relative">
                             <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-lg text-redup">Rp</span>
@@ -232,6 +308,158 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
 
                     <Estimasi est={est} lama={lama} />
 
+                    {p?.pakaiAgunan && (
+                        <>
+                            <section className="space-y-4 rounded-[var(--radius-kartu)] border border-garis bg-permukaan p-4">
+                                <div>
+                                    {kepala("Tujuan, Penghasilan & Analisis DSR")}
+                                    <p className="mt-0.5 text-xs text-redup">Total angsuran maksimal 35% dari penghasilan bersih bulanan.</p>
+                                </div>
+                                <div className="space-y-2">
+                                    <span className={label}>Tujuan penggunaan dana</span>
+                                    <div className="grid gap-2 sm:grid-cols-3">
+                                        {TUJUAN_AGUNAN.map((t) => (
+                                            <button key={t.k} type="button" onClick={() => setTujuan(t.k)}
+                                                className={`rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${tujuan === t.k ? "border-utama bg-utama-lembut text-utama" : "border-garis"}`}>
+                                                {t.l}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <label htmlFor="rencana_penggunaan" className={label}>Rencana penggunaan (opsional)</label>
+                                    <textarea id="rencana_penggunaan" rows={2} value={rencanaPenggunaan} onChange={(e) => setRencanaPenggunaan(e.target.value)}
+                                        placeholder="Jelaskan singkat rencana renovasi / usaha"
+                                        className="w-full resize-none rounded-xl border border-garis bg-permukaan px-4 py-2.5 text-sm outline-none focus:border-utama" />
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="penghasilan_bersih" className={label}>Penghasilan bersih / bulan (Rp) *</label>
+                                        <input id="penghasilan_bersih" inputMode="numeric" placeholder="Contoh: 10.000.000" value={penghasilanTeks}
+                                            onChange={(e) => {
+                                                const n = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10)
+                                                setPenghasilanTeks(n ? Number(n).toLocaleString("id-ID") : "")
+                                            }}
+                                            className={`${kolom} angka`} />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="kewajiban_lain" className={label}>Cicilan / kewajiban lain / bulan (Rp)</label>
+                                        <input id="kewajiban_lain" inputMode="numeric" placeholder="0 bila tidak ada" value={kewajibanTeks}
+                                            onChange={(e) => {
+                                                const n = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10)
+                                                setKewajibanTeks(n ? Number(n).toLocaleString("id-ID") : "")
+                                            }}
+                                            className={`${kolom} angka`} />
+                                    </div>
+                                </div>
+                                {dsrPersen !== null && (
+                                    <div className={`rounded-xl px-3.5 py-2.5 text-xs ${dsrPersen <= 35 ? "bg-masuk/15 text-masuk" : "bg-tunggu/15 text-tunggu"}`}>
+                                        <p className="font-semibold">Perkiraan DSR: {dsrPersen.toFixed(1)}% {dsrPersen <= 35 ? "(Memenuhi batas <= 35%)" : "(Melebihi 35% — akan ditinjau analis)"}</p>
+                                    </div>
+                                )}
+                            </section>
+
+                            <section className="space-y-4 rounded-[var(--radius-kartu)] border border-garis bg-permukaan p-4">
+                                <div>
+                                    {kepala("Data Agunan (SHM / SHGB)")}
+                                    <p className="mt-0.5 text-xs text-redup">Plafon maksimal 60% dari taksiran nilai pasar agunan hasil survei.</p>
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="jenis_sertifikat" className={label}>Jenis sertifikat *</label>
+                                        <Pilihan>
+                                            <select id="jenis_sertifikat" value={jenisSertifikat} onChange={(e) => setJenisSertifikat(e.target.value)} className={`${kolom} appearance-none pr-10`}>
+                                                <option value="SHM">SHM (Sertifikat Hak Milik)</option>
+                                                <option value="SHGB">SHGB (Hak Guna Bangunan)</option>
+                                            </select>
+                                        </Pilihan>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="no_sertifikat" className={label}>Nomor sertifikat *</label>
+                                        <input id="no_sertifikat" maxLength={60} value={noSertifikat} onChange={(e) => setNoSertifikat(e.target.value)} placeholder="Contoh: SHM No. 01234" className={kolom} />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="atas_nama" className={label}>Atas nama pemilik *</label>
+                                        <input id="atas_nama" maxLength={100} value={atasNama} onChange={(e) => setAtasNama(e.target.value)} placeholder="Nama sesuai sertifikat" className={kolom} />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="hubungan_pemilik" className={label}>Kepemilikan sertifikat *</label>
+                                        <Pilihan>
+                                            <select id="hubungan_pemilik" value={hubunganPemilik} onChange={(e) => setHubunganPemilik(e.target.value)} className={`${kolom} appearance-none pr-10`}>
+                                                <option value="anggota">Milik Sendiri (Anggota)</option>
+                                                <option value="pasangan">Milik Pasangan Sah (Suami/Istri)</option>
+                                            </select>
+                                        </Pilihan>
+                                    </div>
+                                    {jenisSertifikat === "SHGB" && (
+                                        <div className="space-y-1.5 sm:col-span-2">
+                                            <label htmlFor="shgb_berlaku_sampai" className={label}>SHGB berlaku sampai *</label>
+                                            <input id="shgb_berlaku_sampai" type="date" min={hariIni} value={shgbBerlakuSampai} onChange={(e) => setShgbBerlakuSampai(e.target.value)} className={kolom} />
+                                        </div>
+                                    )}
+                                    <div className="space-y-1.5 sm:col-span-2">
+                                        <label htmlFor="alamat_agunan" className={label}>Alamat lengkap objek agunan *</label>
+                                        <input id="alamat_agunan" maxLength={255} value={alamatAgunan} onChange={(e) => setAlamatAgunan(e.target.value)} placeholder="Jalan, RT/RW, Desa/Kelurahan, Kecamatan, Kab/Kota" className={kolom} />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="luas_tanah" className={label}>Luas tanah (m²)</label>
+                                        <input id="luas_tanah" inputMode="decimal" value={luasTanah} onChange={(e) => setLuasTanah(e.target.value)} placeholder="Contoh: 90" className={`${kolom} angka`} />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="luas_bangunan" className={label}>Luas bangunan (m²)</label>
+                                        <input id="luas_bangunan" inputMode="decimal" value={luasBangunan} onChange={(e) => setLuasBangunan(e.target.value)} placeholder="Contoh: 70" className={`${kolom} angka`} />
+                                    </div>
+                                    <div className="space-y-1.5 sm:col-span-2">
+                                        <label htmlFor="nilai_pasar_estimasi" className={label}>Perkiraan nilai pasar agunan (Rp, opsional)</label>
+                                        <input id="nilai_pasar_estimasi" inputMode="numeric" placeholder="Contoh: 200.000.000" value={nilaiPasarTeks}
+                                            onChange={(e) => {
+                                                const n = e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 12)
+                                                setNilaiPasarTeks(n ? Number(n).toLocaleString("id-ID") : "")
+                                            }}
+                                            className={`${kolom} angka`} />
+                                        {ltvMaksEstimasi !== null && (
+                                            <p className="text-xs text-redup">Estimasi batas plafon LTV 60%: <strong className="text-teks">{rupiah(ltvMaksEstimasi)}</strong> (nilai final ditetapkan saat appraisal).</p>
+                                        )}
+                                    </div>
+                                </div>
+                            </section>
+
+                            <section className="space-y-3 rounded-[var(--radius-kartu)] border border-garis bg-permukaan p-4">
+                                <div>
+                                    {kepala("Unggah Dokumen Persyaratan")}
+                                    <p className="mt-0.5 text-xs text-redup">Format PDF, JPG, PNG, atau WEBP (maks. 5 MB per berkas). Berkas bertanda * wajib diisi.</p>
+                                </div>
+                                <div className="space-y-2.5">
+                                    {DOKUMEN_INPUT.map((d) => {
+                                        const namaFile = dokNama[d.key]
+                                        return (
+                                            <label key={d.key} className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${namaFile ? "border-utama bg-utama-lembut" : "border-garis"}`}>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-medium">{d.label}{d.wajib ? " *" : ""}</p>
+                                                    <p className="truncate text-xs text-redup">{namaFile ? `Terpilih: ${namaFile}` : d.ket}</p>
+                                                </div>
+                                                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-utama/10 px-2.5 py-1.5 text-xs font-semibold text-utama">
+                                                    {namaFile ? <Check size={14} /> : <FileUp size={14} />}
+                                                    {namaFile ? "Ganti" : "Pilih"}
+                                                </span>
+                                                <input type="file" name={`dok_${d.key}`} accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*" className="sr-only"
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0]
+                                                        setDokNama((prev) => {
+                                                            const next = { ...prev }
+                                                            if (file) next[d.key] = file.name
+                                                            else delete next[d.key]
+                                                            return next
+                                                        })
+                                                    }} />
+                                            </label>
+                                        )
+                                    })}
+                                </div>
+                            </section>
+                        </>
+                    )}
+
                     <section>
                         <div className="flex items-baseline justify-between gap-3">
                             {kepala("Kelayakan dan persyaratan")}
@@ -261,9 +489,10 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
                         </button>
                         <p className="mt-3 text-center text-xs leading-relaxed text-redup">Keputusannya dikabari lewat notifikasi.</p>
                     </div>
-                </>
-            ) : (
-                <>
+            </div>
+
+            {periksa && (
+                <div className="space-y-7">
                     <Langkah n={2} judul="Periksa pengajuan" />
                     <div className="-mx-5 border-y border-garis px-5">
                         <dl className="divide-y divide-garis">
@@ -272,8 +501,15 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
                                 ["Besar pinjaman", rupiah(besar)],
                                 ["Lama", `${lama} bulan`],
                                 ["Tanggal realisasi", tanggal(tgl, true)],
-                                ["Jasa", p ? `${persen(p.persenBunga)} ${p.perAngsuran ? "per bulan" : "sekali"}` : "-"],
+                                ["Jasa", p ? `${persen(p.persenBunga)} ${p.anuitas ? "anuitas / bulan" : p.perAngsuran ? "per bulan" : "sekali"}` : "-"],
                                 ...(ket.trim() ? [["Keperluan", ket.trim()]] : []),
+                                ...(p?.pakaiAgunan ? [
+                                    ["Tujuan dana", TUJUAN_AGUNAN.find((t) => t.k === tujuan)?.l ?? tujuan],
+                                    ["Penghasilan bersih", rupiah(penghasilanBersih)],
+                                    ...(dsrPersen !== null ? [["Perkiraan DSR", `${dsrPersen.toFixed(1)}%`]] : []),
+                                    ["Agunan", `${jenisSertifikat} ${noSertifikat} a.n. ${atasNama}`],
+                                    ["Berkas terlampir", `${Object.keys(dokNama).length} file`],
+                                ] : []),
                             ].map(([l, v]) => (
                                 <div key={l} className="flex items-baseline justify-between gap-4 py-3">
                                     <dt className="text-sm text-redup">{l}</dt>
@@ -298,7 +534,7 @@ export function FormAjukan({ produk, hariIni, batasTanggal, namaMenunggu }: {
                             {proses ? "Mengirim…" : "Kirim pengajuan"}
                         </button>
                     </div>
-                </>
+                </div>
             )}
         </form>
     )
@@ -327,12 +563,20 @@ function Estimasi({ est, lama }: { est: ReturnType<typeof estimasiAngsuran>; lam
     if (!est) {
         return <div className="rounded-2xl bg-utama-lembut px-4 py-3.5 text-sm text-redup">Isi besar pinjaman untuk melihat perkiraan angsuran.</div>
     }
-    const baris: [string, string, string][] = [
-        ["Total angsuran (pokok + jasa)", rupiah(est.berikutnya), "bg-utama"],
-    ]
+    const baris: [string, string, string][] = est.anuitas
+        ? [
+            ["Pokok (bulan ke-1)", rupiah(est.pokok), "bg-utama"],
+            ["Jasa (bulan ke-1)", rupiah(est.jasa), "bg-masuk"],
+            [`Total jasa (${lama} bulan)`, rupiah(est.totalJasa), "bg-redup"],
+        ]
+        : [
+            ["Total angsuran (pokok + jasa)", rupiah(est.berikutnya), "bg-utama"],
+        ]
     return (
         <div className="rounded-[var(--radius-kartu)] bg-utama-lembut p-5">
-            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-redup">Estimasi angsuran bulanan</p>
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-redup">
+                {est.anuitas ? "Estimasi angsuran tetap (Anuitas)" : "Estimasi angsuran bulanan"}
+            </p>
             <p className="angka mt-1 text-[1.875rem] font-bold leading-tight tracking-tight">{rupiah(est.berikutnya)}<span className="ml-1.5 text-sm font-medium text-redup">/ bulan</span></p>
             <dl className="mt-4 space-y-2.5 rounded-2xl bg-permukaan p-4 text-sm">
                 {baris.map(([l, v, w]) => (
@@ -343,11 +587,14 @@ function Estimasi({ est, lama }: { est: ReturnType<typeof estimasiAngsuran>; lam
                 ))}
                 {est.biaya > 0 && (
                     <div className="flex items-center justify-between gap-3">
-                        <dt className="flex items-center gap-2 text-redup"><span className="size-2 rounded-full bg-tunggu" />Biaya adm dan provisi (1x)</dt>
+                        <dt className="flex items-center gap-2 text-redup">
+                            <span className="size-2 rounded-full bg-tunggu" />
+                            {est.anuitas ? "Biaya adm (dipotong saat cair)" : "Biaya adm dan provisi (1x)"}
+                        </dt>
                         <dd className="angka font-medium">{rupiah(est.biaya)}</dd>
                     </div>
                 )}
-                {est.biaya > 0 && (
+                {est.biaya > 0 && !est.anuitas && (
                     <div className="border-t border-garis pt-2.5">
                         <div className="flex items-baseline justify-between gap-3"><dt className="text-xs font-semibold uppercase tracking-wide text-redup">Angsuran pertama</dt><dd className="angka font-bold">{rupiah(est.pertama)}</dd></div>
                     </div>

@@ -116,6 +116,20 @@ export const CEK_AUDIT: CekAudit[] = [
                  AND t.jasa - r.debit_bunga >= 1 AND ${BELUM_BATAL("r.no_bukti")}`,
     },
     {
+        id: "kas-rincian-beda-jurnal", modul: "Pinjaman Tunai", judul: "Kas/bank di rincian berbeda dengan jurnal",
+        arti: "Pilihan kas/bank pada kartu rincian angsuran tidak sama dengan akun kas/bank di Buku Besar. Biasanya terjadi setelah akun di jurnal diubah manual, dan membuat laporan sub-modul atau pembatalan berikutnya mengacu ke akun yang keliru.",
+        sql: `SELECT r.tanggal_angsuran AS tanggal, r.no_bukti AS bukti, a.nama AS anggota, a.kode_agt AS kode_agt,
+                     'Kartu ' || p1.kode_perkiraan || ', jurnal ' || j.kode_perkiraan || ' (' || p.no_pinjaman || ')' AS keterangan,
+                     ${NILAI_ANGSURAN} AS nilai
+                FROM pinjaman_tunai_rincian r JOIN pinjaman_tunai p ON p.id = r.pinjaman_tunai_id JOIN anggota a ON a.id = p.anggota_id
+                JOIN perkiraan p1 ON p1.id = r.kas_perkiraan_id
+                JOIN LATERAL (
+                     SELECT MIN(x.kode_perkiraan) AS kode_perkiraan, COUNT(DISTINCT x.kode_perkiraan) AS n
+                       FROM jurnal_umum x WHERE x.nomor_bukti = r.no_bukti AND x.kode_perkiraan BETWEEN '1.1.01.10' AND '1.1.01.60'
+                ) j ON j.n = 1 AND j.kode_perkiraan <> p1.kode_perkiraan
+               WHERE r.tanggal_angsuran BETWEEN $1 AND $2 AND r.angsuran_ke > 0 AND r.no_bukti NOT LIKE 'BTL%' AND ${BELUM_BATAL("r.no_bukti")}`,
+    },
+    {
         id: "kpr-angsuran-tanpa-jurnal", modul: "KPR", judul: "Angsuran KPR tanpa jurnal",
         arti: "Baris angsuran KPR yang tidak punya jurnal. Pencairan KPR memang tidak berjurnal, jadi hanya angsuran yang diperiksa.",
         sql: `SELECT r.tanggal_angsuran AS tanggal, r.no_bukti AS bukti, a.nama AS anggota, a.kode_agt AS kode_agt, 'KPR ' || k.no_pinjaman AS keterangan, r.debit_pokok AS nilai
@@ -154,6 +168,19 @@ export const CEK_AUDIT: CekAudit[] = [
                                     SUM(j.debit_jurnalumum) FILTER (WHERE j.nomor_bukti = k.no_bukti_pembalik) AS pembalik
                                FROM jurnal_umum j WHERE j.nomor_bukti IN (k.no_bukti, k.no_bukti_pembalik) GROUP BY j.kode_perkiraan) x) s
                WHERE k.aksi = 'batal' AND k.waktu::date BETWEEN $1 AND $2 AND s.selisih >= 1`,
+    },
+    {
+        id: "jurnal-batal-beda-bulan", modul: "Jurnal", judul: "Pembatalan beda bulan di tahun yang sama",
+        arti: "Transaksi dibatalkan lewat Batal Transaksi pada bulan yang berbeda dengan bulan asalnya dalam tahun buku yang sama. Akibatnya mutasi Bank Book bulan asal masih mencatat transaksi itu sementara pengurangannya muncul di bulan pembatalan; pastikan sudah diperhitungkan dalam rekonsiliasi bulanan.",
+        sql: `SELECT k.waktu::date AS tanggal, k.no_bukti AS bukti, NULL::varchar AS anggota, NULL::varchar AS kode_agt,
+                     'Asal ' || TO_CHAR(ja.tgl, 'YYYY-MM-DD') || ', pembalik ' || k.no_bukti_pembalik || ' (' || TO_CHAR(jb.tgl, 'YYYY-MM-DD') || ')' AS keterangan,
+                     COALESCE(ja.nilai, 0) AS nilai
+                FROM transaksi_koreksi k
+                JOIN LATERAL (SELECT MIN(j.tanggal_jurnalumum) AS tgl, SUM(j.debit_jurnalumum) AS nilai FROM jurnal_umum j WHERE j.nomor_bukti = k.no_bukti) ja ON ja.tgl IS NOT NULL
+                JOIN LATERAL (SELECT MIN(j.tanggal_jurnalumum) AS tgl FROM jurnal_umum j WHERE j.nomor_bukti = k.no_bukti_pembalik) jb ON jb.tgl IS NOT NULL
+               WHERE k.aksi = 'batal' AND k.waktu::date BETWEEN $1 AND $2
+                 AND EXTRACT(YEAR FROM ja.tgl) = EXTRACT(YEAR FROM jb.tgl)
+                 AND TO_CHAR(ja.tgl, 'YYYY-MM') <> TO_CHAR(jb.tgl, 'YYYY-MM')`,
     },
 ]
 

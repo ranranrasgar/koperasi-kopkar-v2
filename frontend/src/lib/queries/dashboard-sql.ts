@@ -1,7 +1,7 @@
 // SQL Dashboard (tanpa import server, supaya bisa diuji dari skrip). Dipakai dashboard.ts.
 // Sisa pokok tidak dihitung ulang di sini: memakai sqlLaporanPinjaman dan sqlDaftarKpr supaya angkanya sama dengan Daftar Pinjaman dan Daftar KPR.
 import { sqlDaftarKpr } from "./kpr-sql"
-import { sqlLaporanPinjaman } from "./pinjaman-sql"
+import { KOLOM_JUMLAH, sqlLaporanPinjaman } from "./pinjaman-sql"
 
 const HARI = "(now() AT TIME ZONE 'Asia/Jakarta')::date"
 const AWAL_BULAN = `date_trunc('month', ${HARI})::date`
@@ -70,11 +70,20 @@ export const SQL_AKTIVITAS = `
         ORDER BY r.tanggal_angsuran DESC, r.id DESC LIMIT 8)
     ) x ORDER BY tanggal DESC, no_bukti DESC LIMIT 8`
 
-/** Tiga query satu grup pinjaman tunai: nilai sama dengan Daftar Pinjaman tampilan bawaan (anggota aktif, punya rincian). */
+/** Satu query per grup pinjaman tunai: sisa pokok, jumlah kontrak berjalan, dan kontrak menunggak sekaligus (nilai sama dengan Daftar Pinjaman). */
 export function sqlRingkasPinjaman(grup: string) {
     const dasar = { grup, hanyaBerbuku: true, keyword: "", kolomCari: null, aktif: true, kredit: "All", urutKolom: null, urutArah: "DESC" as const, limit: 1, offset: 0 }
-    const belum = sqlLaporanPinjaman({ ...dasar, status: 3 }), macet = sqlLaporanPinjaman({ ...dasar, status: 1 })
-    return { sisa: { sql: belum.sqlJumlah, values: belum.valuesCount }, kontrak: { sql: belum.sqlCount, values: belum.valuesCount }, tunggak: { sql: macet.sqlCount, values: macet.valuesCount } }
+    const semua = sqlLaporanPinjaman({ ...dasar, status: 0 })
+    const pilihLama = KOLOM_JUMLAH.map((k) => `COALESCE(SUM(${k}), 0) AS ${k}`).join(", ")
+    return {
+        sql: semua.sqlJumlah.replace(
+            pilihLama,
+            `COALESCE(SUM(sisa_pokok) FILTER (WHERE NOT lunas), 0) AS sisa_pokok,
+             COUNT(*) FILTER (WHERE NOT lunas)::int AS kontrak,
+             COUNT(*) FILTER (WHERE jml_tunggakan > 0)::int AS tunggak`,
+        ),
+        values: semua.valuesCount,
+    }
 }
 
 export function sqlRingkasKpr() {

@@ -1,4 +1,5 @@
 import "server-only"
+import { sqlSyaratSumberProses } from "@kopkar/backend/src/posting/sumber-proses.ts"
 import { query } from "@/lib/db"
 import { isTanggal, paged, params, sp, type SearchParams } from "@/lib/list"
 
@@ -20,12 +21,14 @@ export async function bukuSimpanan(s: SearchParams) {
         where.push(`(s.anggota_id = ANY (ARRAY(SELECT b.id FROM anggota b WHERE b.kode_agt ILIKE ${kw} OR b.nik ILIKE ${kw} OR b.nama ILIKE ${kw})) OR s.no_bukti ILIKE ${kw})`)
     }
     if (sp(s, "jenis")) where.push(`s.jenis_simpanan = ${p(sp(s, "jenis"))}`)
+    const asal = sqlSyaratSumberProses("s.sumber_proses", sp(s, "asal"), p)
+    if (asal) where.push(asal)
     if (isTanggal(sp(s, "dari"))) where.push(`s.tgl_transaksi >= ${p(sp(s, "dari"))}`)
     if (isTanggal(sp(s, "sampai"))) where.push(`s.tgl_transaksi <= ${p(sp(s, "sampai"))}`)
 
     const base = `
         SELECT s.id, s.urut, s.anggota_id, s.jenis_simpanan_id, s.no_bukti, s.tgl_transaksi, s.kode_agt, a.nik, a.nama, j.nama_simpanan,
-               s.rp_setoran, s.rp_pengambilan, s.deskripsi, s.opr
+               s.rp_setoran, s.rp_pengambilan, s.deskripsi, s.opr, s.sumber_proses
           FROM simpanan s
           JOIN anggota a ON a.id = s.anggota_id
           LEFT JOIN jenis_simpanan j ON j.id = s.jenis_simpanan_id
@@ -45,7 +48,7 @@ export async function bukuSimpanan(s: SearchParams) {
 
 export interface BuktiSimpanan {
     no_bukti: string; tgl_transaksi: string; jenis_simpanan: string; nama_simpanan: string | null; kode_agt: string; nik: string | null; nama: string
-    rp_setoran: number; rp_pengambilan: number; deskripsi: string | null; opr: string | null
+    rp_setoran: number; rp_pengambilan: number; deskripsi: string | null; opr: string | null; sumber_proses: string
 }
 export interface KoreksiBukti { waktu: string; opr: string; alasan: string; no_bukti: string; no_bukti_pembalik: string | null }
 export interface BarisJurnalBukti { kode_perkiraan: string; nama_perkiraan: string | null; debit: number; kredit: number }
@@ -54,7 +57,7 @@ export interface BarisJurnalBukti { kode_perkiraan: string; nama_perkiraan: stri
 export async function detailBuktiSimpanan(no: string) {
     const [[bukti], jurnal, [koreksi]] = await Promise.all([
         query<BuktiSimpanan>(
-            `SELECT s.no_bukti, s.tgl_transaksi::text AS tgl_transaksi, s.jenis_simpanan, j.nama_simpanan, s.kode_agt, a.nik, a.nama, s.rp_setoran, s.rp_pengambilan, s.deskripsi, s.opr
+            `SELECT s.no_bukti, s.tgl_transaksi::text AS tgl_transaksi, s.jenis_simpanan, j.nama_simpanan, s.kode_agt, a.nik, a.nama, s.rp_setoran, s.rp_pengambilan, s.deskripsi, s.opr, s.sumber_proses
                FROM simpanan s JOIN anggota a ON a.id = s.anggota_id LEFT JOIN jenis_simpanan j ON j.id = s.jenis_simpanan_id WHERE s.no_bukti = $1`, [no]),
         query<BarisJurnalBukti>(
             `SELECT j.kode_perkiraan, p.nama_perkiraan, j.debit_jurnalumum AS debit, j.kredit_jurnalumum AS kredit

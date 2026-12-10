@@ -74,7 +74,7 @@ export async function saldoAkhirPerAkun(sampai: string): Promise<Map<string, num
 }
 
 export interface BarisBukuBesar {
-    tanggal_jurnalumum: string; nomor_bukti: string; deskripsi: string | null; debit: number; kredit: number; saldo: number; opr: string | null
+    tanggal_jurnalumum: string; nomor_bukti: string; deskripsi: string | null; debit: number; kredit: number; saldo: number; opr: string | null; sumber_proses: string
 }
 
 /** Buku besar satu akun dengan saldo berjalan (bertanda debit - kredit). */
@@ -86,7 +86,7 @@ export async function bukuBesar(kode: string, dari: string, sampai: string, hala
             ? `(${PEMBUKA} AND j.tanggal_jurnalumum = $3) OR (NOT ${PEMBUKA} AND j.tanggal_jurnalumum >= $3 AND j.tanggal_jurnalumum < $2)`
             : `NOT ${PEMBUKA} AND j.tanggal_jurnalumum < $2`})`, o ? [kode, dari, o] : [kode, dari])
     const baris = await query<BarisBukuBesar>(`
-        SELECT j.tanggal_jurnalumum, j.nomor_bukti, j.deskripsi, j.debit_jurnalumum AS debit, j.kredit_jurnalumum AS kredit, j.opr,
+        SELECT j.tanggal_jurnalumum, j.nomor_bukti, j.deskripsi, j.debit_jurnalumum AS debit, j.kredit_jurnalumum AS kredit, j.opr, j.sumber_proses,
                $4::numeric + SUM(j.debit_jurnalumum - j.kredit_jurnalumum) OVER (ORDER BY j.tanggal_jurnalumum, j.urutan) AS saldo
           FROM jurnal_umum j
          WHERE j.kode_perkiraan = $1 AND j.tanggal_jurnalumum BETWEEN $2 AND $3 AND NOT ${PEMBUKA}
@@ -131,7 +131,7 @@ export async function harianBankBook(kode: string, dari: string, sampai: string)
 
 export interface TransaksiBankBook {
     nomor_bukti: string; tanggal: string; deskripsi: string | null; lawan: string | null; debit: number; kredit: number
-    opr: string | null; bankbook: boolean
+    opr: string | null; bankbook: boolean; sumber_proses: string
 }
 
 /** Bukti yang menyentuh akun kas/bank pada satu tanggal, dengan nama akun lawannya, urut seperti dicatat. */
@@ -142,6 +142,7 @@ export const transaksiBankBook = (kode: string, tanggal: string) =>
                   FROM jurnal_umum x LEFT JOIN perkiraan p ON p.kode_perkiraan = x.kode_perkiraan
                  WHERE x.nomor_bukti = j.nomor_bukti AND x.kode_perkiraan <> $1) lawan,
                SUM(j.debit_jurnalumum) debit, SUM(j.kredit_jurnalumum) kredit, MIN(j.opr) opr,
+               MIN(j.sumber_proses) sumber_proses,
                j.nomor_bukti LIKE 'BB/%' bankbook
           FROM jurnal_umum j
          WHERE j.kode_perkiraan = $1 AND j.tanggal_jurnalumum = $2 AND NOT ${PEMBUKA}

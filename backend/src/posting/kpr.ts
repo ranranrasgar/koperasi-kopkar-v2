@@ -2,6 +2,7 @@ import type { Db } from '../db.ts';
 import { batasPlafon, pesanPlafon } from './plafon.ts';
 import { postJournal } from './journal.ts';
 import { fromUnits, toUnits } from './money.ts';
+import type { SumberProses } from './sumber-proses.ts';
 
 // KPR dipotong dari gaji dan diteruskan ke bank: akun kredit adalah TITIPAN (kewajiban),
 // tanpa bunga. Pencairan hanya mencatat rincian (tidak ada jurnal); angsuran = debit kas, kredit titipan.
@@ -18,6 +19,7 @@ export interface KprPencairanInput {
     jatuhTempoHari?: number;
     kasPerkiraanId: number | string;
     opr: string;
+    sumberProses?: SumberProses;
 }
 
 async function jenis(db: Db, by: { kode?: string; id?: string }) {
@@ -46,16 +48,17 @@ export async function cairkanKpr(db: Db, i: KprPencairanInput): Promise<{ id: nu
 
     const urut = Number((await db.query("SELECT nextval('seq_kpr_no') v")).rows[0].v);
     const noPinjaman = `KPR-${mmyy(i.tglPinjaman)}-${urut}`;
+    const sumberProses: SumberProses = i.sumberProses ?? 'manual';
     const h = await db.query<{ id: string }>(
         `INSERT INTO kpr (kode_agt, kode_kredit, no_pinjaman, no_pinjaman_urut, tgl_pinjaman, jatuh_tempo, rp_pinjaman_pokok, lama_angsuran,
-            jml_cicilan, rp_angsuran_per_bulan, anggota_id, jenis_kredit_id, kas_perkiraan_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,$10,$11,$12) RETURNING id`,
+            jml_cicilan, rp_angsuran_per_bulan, anggota_id, jenis_kredit_id, kas_perkiraan_id, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,$10,$11,$12,$13) RETURNING id`,
         [i.kodeAgt, i.kodeKredit, noPinjaman, urut, i.tglPinjaman, i.jatuhTempoHari ?? jk.jatuh_tempo, fromUnits(pokok), i.lama,
-         fromUnits(angsuran), a.rows[0].id, jk.id, i.kasPerkiraanId]);
+         fromUnits(angsuran), a.rows[0].id, jk.id, i.kasPerkiraanId, sumberProses]);
     const urutR = Number((await db.query("SELECT nextval('seq_kpr_rincian_urut') v")).rows[0].v);
     await db.query(
-        `INSERT INTO kpr_rincian (no_bukti, urut, no_pinjaman, deskripsi, kredit_pokok, saldo_pokok, angsuran_ke, tanggal_angsuran, kpr_id)
-         VALUES ('',$1,$2,'PENCAIRAN PINJAMAN',$3,$3,0,$4,$5)`, [urutR, noPinjaman, fromUnits(pokok), i.tglPinjaman, h.rows[0].id]);
+        `INSERT INTO kpr_rincian (no_bukti, urut, no_pinjaman, deskripsi, kredit_pokok, saldo_pokok, angsuran_ke, tanggal_angsuran, kpr_id, sumber_proses)
+         VALUES ('',$1,$2,'PENCAIRAN PINJAMAN',$3,$3,0,$4,$5,$6)`, [urutR, noPinjaman, fromUnits(pokok), i.tglPinjaman, h.rows[0].id, sumberProses]);
     return { id: Number(h.rows[0].id), noPinjaman, angsuranPerBulan: fromUnits(angsuran) };
 }
 
@@ -66,6 +69,7 @@ export interface KprAngsuranInput {
     opr: string;
     /** Bawaan: rp_angsuran_per_bulan, dibatasi sisa pokok. Isi bila anggota membayar jumlah lain. */
     jumlah?: string | number;
+    sumberProses?: SumberProses;
 }
 
 export interface KprAngsuranResult { noBukti: string; ke: number; jumlah: string; sisaPokok: string; lunas: boolean }
@@ -93,14 +97,15 @@ export async function bayarAngsuranKpr(db: Db, i: KprAngsuranInput): Promise<Kpr
 
     const urut = Number((await db.query("SELECT nextval('seq_kpr_rincian_urut') v")).rows[0].v);
     const noBukti = `ANGS-KPR-${mmyy(i.tanggal)}-${urut}`;
+    const sumberProses: SumberProses = i.sumberProses ?? 'manual';
     await db.query(
-        `INSERT INTO kpr_rincian (no_bukti, urut, no_pinjaman, deskripsi, debit_pokok, saldo_pokok, angsuran_ke, tanggal_angsuran, kas_perkiraan_id, kpr_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        [noBukti, urut, i.noPinjaman, `Setoran ke ${ke}`, fromUnits(jumlah), fromUnits(sisaBaru), ke, i.tanggal, i.kasPerkiraanId, k.id]);
+        `INSERT INTO kpr_rincian (no_bukti, urut, no_pinjaman, deskripsi, debit_pokok, saldo_pokok, angsuran_ke, tanggal_angsuran, kas_perkiraan_id, kpr_id, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [noBukti, urut, i.noPinjaman, `Setoran ke ${ke}`, fromUnits(jumlah), fromUnits(sisaBaru), ke, i.tanggal, i.kasPerkiraanId, k.id, sumberProses]);
     await db.query('UPDATE kpr SET jml_cicilan = $1, tgl_akhir_bayar = $2 WHERE id = $3', [ke, i.tanggal, k.id]);
 
     await postJournal(db, {
-        nomorBukti: noBukti, tanggal: i.tanggal, opr: i.opr, sumberTipe: 'kpr_rincian', sumberId: k.id, noBuktiTransaksi: i.noPinjaman,
+        nomorBukti: noBukti, tanggal: i.tanggal, opr: i.opr, sumberTipe: 'kpr_rincian', sumberId: k.id, noBuktiTransaksi: i.noPinjaman, sumberProses,
         deskripsi: `Setoran ${jk.nama_kredit} a/n: ${k.nama}`,
         lines: [{ kodePerkiraan: kas.rows[0].kode_perkiraan, debit: fromUnits(jumlah) }, { kodePerkiraan: jk.akun_titipan!, kredit: fromUnits(jumlah) }],
     });

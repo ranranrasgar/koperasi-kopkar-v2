@@ -5,15 +5,19 @@ import { TombolKirimInfo } from "@/components/transaksi/TombolKirimInfo"
 import { TombolKwitansi } from "@/components/transaksi/TombolKwitansi"
 import { TombolBatalBukti } from "@/components/transaksi/BatalBukti"
 import { TombolBatalTutup, TombolTutupPinjaman } from "@/components/transaksi/TombolTutupPinjaman"
+import { PanelAgunanDetail } from "@/components/transaksi/PanelAgunanDetail"
 import { TombolEkspor } from "@/components/laporan/TombolEkspor"
 import { TombolCetak } from "@/components/ui/TombolCetak"
 import { formatAngka, formatTanggal, hariIni } from "@/lib/format"
-import { bolehAksi, MENU, MENU_DETAIL_PINJAMAN_GRUP } from "@/config/akses"
+import { bolehAksi, MENU, MENU_ANGSUR_GRUP, MENU_DETAIL_PINJAMAN_GRUP } from "@/config/akses"
 import { AKSES_HALAMAN } from "@/config/akses"
 import { wajibIzin } from "@/lib/operator"
+import { akunPencairan } from "@/lib/queries/akuntansi"
 import { adaKpr } from "@/lib/queries/kpr"
 import { detailPinjaman, type BarisBayar } from "@/lib/queries/pinjaman-detail"
 import { cn } from "@/lib/utils"
+import { BadgeSumberProses } from "@/components/transaksi/BadgeSumberProses"
+import { labelSumberProses } from "@kopkar/backend/src/posting/sumber-proses.ts"
 
 export const dynamic = "force-dynamic"
 
@@ -42,9 +46,13 @@ export default async function DetailPinjamanPage(props: { params: Promise<{ no: 
     const d = await detailPinjaman(no)
     if (!d && await adaKpr(no)) redirect(`/dashboard/loans/kpr/${encodeURIComponent(no)}`) // tautan dari Kredit Macet dan Audit Data
     if (!d) notFound()
-    const { ringkas: r, info, jadwal, bayar, penutupan, batalCair } = d
+    const { ringkas: r, info, jadwal, bayar, penutupan, batalCair, agunan } = d
     const admin = o.superadmin || o.grup?.trim().toLowerCase() === "admin"
     const bolehBatal = bolehAksi(o.izin, o.aksiTolak, [MENU.batalTransaksi], "hapus")
+    const menuAngsur = MENU_ANGSUR_GRUP[info.group_pinjaman ?? ""] ?? MENU.angsurKoperasi
+    const bolehBayar = bolehAksi(o.izin, o.aksiTolak, [menuAngsur], "tambah")
+    const bolehUbahRoya = bolehAksi(o.izin, o.aksiTolak, [menuAngsur], "ubah")
+    const akunKas = (agunan || info.anuitas) && !r.lunas && bolehBayar ? await akunPencairan() : []
     // Boleh dilihat bila operator menangani pinjaman grup ini (menu laporan, pencairan, angsuran, tunggakan, atau pengajuan); tanpa harus berizin Daftar Pinjaman.
     const menuGrup = MENU_DETAIL_PINJAMAN_GRUP[info.group_pinjaman ?? ""] ?? []
     if (!menuGrup.some((m) => o.izin.includes(m))) {
@@ -93,6 +101,7 @@ export default async function DetailPinjamanPage(props: { params: Promise<{ no: 
     // Cetak dan Ekspor memuat ringkasan, seluruh jadwal, dan seluruh riwayat, tidak tergantung tab yang terbuka.
     const bagian = [
         { judul: "Ringkasan", polos: true, baris: [["Keterangan", "Nilai"], ["Status", r.lunas ? "Lunas" : tunggak > 0 ? `Menunggak ${tunggak} angsuran` : "Berjalan"],
+            ["Asal Input", labelSumberProses(r.sumber_proses)],
             ["Jenis Kredit", `${info.nama_kredit ?? "-"} (${r.kode_kredit ?? "-"})`], ["Grup", info.group_pinjaman ?? "-"], ["Tgl Realisasi", formatTanggal(r.tgl_pinjaman, "long")],
             ["Lama Angsuran", `${r.lama_angsuran} bulan, terbayar ${r.jml_cicilan}`], ["Bunga", `${formatAngka(info.persen_bunga)}% / ${info.bunga_per} bln`], ["Pinjaman", rp(r.rp_pinjaman_pokok)],
             ["Uang Muka", rp(r.uang_muka)], ["Adm / Provisi", `${rp(r.rp_adm)} / ${rp(r.rp_provisi)}`], ["Angsuran / Bulan", rp(r.temp_angs_per_bulan)], ["Total Jasa", rp(r.temp_total_jasa)],
@@ -104,9 +113,9 @@ export default async function DetailPinjamanPage(props: { params: Promise<{ no: 
                     b.length ? b[b.length - 1].tanggal_angsuran : "", b.length ? String(b.reduce((t, x) => t + x.debit_pokok + x.debit_bunga, 0)) : "", b.map((x) => x.no_bukti).join(", ")]
             }),
             ["", "Total", String(jadwal.reduce((t, j) => t + j.debit_pokok, 0)), String(jadwal.reduce((t, j) => t + j.debit_bunga, 0)), String(jadwal.reduce((t, j) => t + j.debit_pokok + j.debit_bunga, 0)), "", "", String(totBayar.p + totBayar.b), ""]] },
-        { judul: "Riwayat Pembayaran", baris: [["Ke", "Tanggal", "No. Bukti", "Keterangan", "Bayar Pokok", "Bayar Jasa", "Cair Pokok", "Jasa Dibebankan", "Saldo Buku"],
-            ...baris.map((b) => [String(b.angsuran_ke), b.tanggal_angsuran, b.no_bukti, b.deskripsi ?? "", String(b.debit_pokok), String(b.debit_bunga), String(b.kredit_pokok), String(b.kredit_bunga), String(b.saldo)]),
-            ["", "", "", "Total", String(totBayar.p), String(totBayar.b), String(bayar.reduce((t, b) => t + b.kredit_pokok, 0)), String(bayar.reduce((t, b) => t + b.kredit_bunga, 0)), String(saldo)]] },
+        { judul: "Riwayat Pembayaran", baris: [["Ke", "Tanggal", "No. Bukti", "Asal", "Keterangan", "Bayar Pokok", "Bayar Jasa", "Cair Pokok", "Jasa Dibebankan", "Saldo Buku"],
+            ...baris.map((b) => [String(b.angsuran_ke), b.tanggal_angsuran, b.no_bukti, labelSumberProses(b.sumber_proses), b.deskripsi ?? "", String(b.debit_pokok), String(b.debit_bunga), String(b.kredit_pokok), String(b.kredit_bunga), String(b.saldo)]),
+            ["", "", "", "", "Total", String(totBayar.p), String(totBayar.b), String(bayar.reduce((t, b) => t + b.kredit_pokok, 0)), String(bayar.reduce((t, b) => t + b.kredit_bunga, 0)), String(saldo)]] },
     ]
 
     return (
@@ -118,6 +127,7 @@ export default async function DetailPinjamanPage(props: { params: Promise<{ no: 
             <div className="flex flex-wrap items-center gap-3">
                 <h1 className="font-mono text-2xl font-semibold tracking-tight">{r.no_pinjaman}</h1>
                 {statusUtama}
+                <BadgeSumberProses kode={r.sumber_proses} />
                 {!info.aktif && <Lencana teks="Anggota non-aktif" warna="abu" />}
                 <span className="ml-auto flex items-center gap-2 print:hidden">
                     <TombolCetak judul={judulCetak} subjudul={subjudulCetak} bagian={bagian} />
@@ -154,6 +164,7 @@ export default async function DetailPinjamanPage(props: { params: Promise<{ no: 
                     <Isi label="Lama Angsuran">{r.lama_angsuran} bulan · terbayar {r.jml_cicilan}</Isi>
                     <Isi label="Bunga">{formatAngka(info.persen_bunga)}% / {info.bunga_per} bln</Isi>
                     <Isi label="Operator">{r.opr || "-"}</Isi>
+                    <Isi label="Asal Input">{labelSumberProses(r.sumber_proses)}</Isi>
                     <Isi label="Pinjaman" tebal>Rp {formatAngka(r.rp_pinjaman_pokok)}</Isi>
                     <Isi label="Uang Muka">Rp {formatAngka(r.uang_muka)}</Isi>
                     <Isi label="Adm / Provisi">Rp {formatAngka(r.rp_adm)} / Rp {formatAngka(r.rp_provisi)}</Isi>
@@ -185,6 +196,18 @@ export default async function DetailPinjamanPage(props: { params: Promise<{ no: 
                     </p>
                 )}
             </div>
+
+            <PanelAgunanDetail
+                noPinjaman={r.no_pinjaman}
+                pinjamanTunaiId={info.id}
+                lunas={r.lunas}
+                batalCair={Boolean(batalCair)}
+                anuitas={info.anuitas}
+                agunan={agunan}
+                akunKas={akunKas}
+                bolehBayar={bolehBayar}
+                bolehUbahRoya={bolehUbahRoya}
+            />
 
             <div className="rounded-lg border bg-background shadow-sm overflow-clip">
                 <div className="flex flex-wrap items-center gap-1 border-b p-2">
@@ -255,6 +278,7 @@ export default async function DetailPinjamanPage(props: { params: Promise<{ no: 
                                     <th className={`${th} text-center w-12`}>Ke</th>
                                     <th className={`${th} text-left`}>Tanggal</th>
                                     <th className={`${th} text-left`}>No. Bukti</th>
+                                    <th className={`${th} text-left`}>Asal</th>
                                     <th className={`${th} text-left`}>Keterangan</th>
                                     <th className={`${th} text-right`}>Bayar Pokok</th>
                                     <th className={`${th} text-right`}>Bayar Jasa</th>
@@ -270,6 +294,7 @@ export default async function DetailPinjamanPage(props: { params: Promise<{ no: 
                                         <td className="px-3 py-2 text-center text-muted-foreground">{b.angsuran_ke}</td>
                                         <td className="px-3 py-2 whitespace-nowrap">{formatTanggal(b.tanggal_angsuran)}</td>
                                         <td className="px-3 py-2 font-mono text-xs">{b.no_bukti}</td>
+                                        <td className="px-3 py-2"><BadgeSumberProses kode={b.sumber_proses} /></td>
                                         <td className="px-3 py-2">{b.deskripsi}</td>
                                         <td className="px-3 py-2 text-right tabular-nums">{b.debit_pokok ? formatAngka(b.debit_pokok) : ""}</td>
                                         <td className="px-3 py-2 text-right tabular-nums">{b.debit_bunga ? formatAngka(b.debit_bunga) : ""}</td>
@@ -282,7 +307,7 @@ export default async function DetailPinjamanPage(props: { params: Promise<{ no: 
                             </tbody>
                             <tfoot className="border-t-2 bg-muted/60 font-semibold">
                                 <tr>
-                                    <td colSpan={4} className="px-3 py-2 text-right">Total</td>
+                                    <td colSpan={5} className="px-3 py-2 text-right">Total</td>
                                     <td className="px-3 py-2 text-right tabular-nums">{formatAngka(totBayar.p)}</td>
                                     <td className="px-3 py-2 text-right tabular-nums">{formatAngka(totBayar.b)}</td>
                                     <td className="px-3 py-2 text-right tabular-nums">{formatAngka(bayar.reduce((t, b) => t + b.kredit_pokok, 0))}</td>

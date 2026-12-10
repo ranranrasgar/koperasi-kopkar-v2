@@ -22,13 +22,14 @@ export interface JenisPinjaman {
     mak_cicilan: number; jatuh_tempo: number; hide: boolean
     pakai_adm: number; pakai_denda: number; pakai_um: number; kunci_jika_melebihi_grade: number; kunci_hanya_untuk_staff: number
     kunci_jika_sisa: number; hitung_shu: number; maks_plafond: number; min_plafond: number
+    pakai_agunan: boolean
     coa_kredit: string | null; coa_jasa: string | null; coa_adm: string | null; coa_provisi: string | null
 }
 export interface GradeAnggota { rp_grade: number; n: number }
 
 const GRUP = ["KOPERASI", "BANK / PIHAK LAIN", "KPR"]
 const JENIS = ["Pinjaman Uang", "Pinjaman Barang"]
-const PER = ["PER ANGSURAN", "PER LAMA ANGSURAN"]
+const PER = ["PER ANGSURAN", "PER LAMA ANGSURAN", "ANUITAS"]
 const persen = (n: number) => `${Number(n).toLocaleString("id-ID", { maximumFractionDigits: 4 })}%`
 
 /** Tombol/kotak centang dengan penjelasan singkat di bawahnya. */
@@ -81,6 +82,7 @@ function FormJenis({ awal, akun, grade, selesai }: { awal: JenisPinjaman | null;
     const [sisa, setSisa] = useState(awal?.kunci_jika_sisa === 1)
     const [shu, setShu] = useState(awal?.hitung_shu === 1)
     const [sembunyi, setSembunyi] = useState(awal?.hide ?? false)
+    const [pakaiAgunan, setPakaiAgunan] = useState(awal?.pakai_agunan ?? false)
     const [maks, setMaks] = useState(String(awal?.maks_plafond ?? 0).replace(/\.0+$/, "").replace(/^0$/, ""))
     const [minPlaf, setMinPlaf] = useState(String(awal?.min_plafond ?? 0).replace(/\.0+$/, "").replace(/^0$/, ""))
     const [coa, setCoa] = useState({ kredit: awal?.coa_kredit ?? "", jasa: awal?.coa_jasa ?? "", adm: awal?.coa_adm ?? "", provisi: awal?.coa_provisi ?? "" })
@@ -142,6 +144,7 @@ function FormJenis({ awal, akun, grade, selesai }: { awal: JenisPinjaman | null;
                         <Centang name="kunci_jika_sisa" label="Kunci jika belum lunas" ket="Tidak bisa diajukan lagi selama pinjaman jenis ini belum lunas" checked={sisa} onChange={setSisa} />
                         <Centang name="hitung_shu" label="Hitung SHU" ket="Jasa pinjaman ikut dihitung dalam pembagian SHU" checked={shu} onChange={setShu} />
                         <Centang name="hide" label="Tidak untuk mobile" ket="Disembunyikan dari pengajuan di aplikasi anggota" checked={sembunyi} onChange={setSembunyi} />
+                        <Centang name="pakai_agunan" label="Pakai Agunan" ket="Memerlukan data agunan (SHM/SHGB), analisis DSR, dan APHT (MJS Sejahtera)" checked={pakaiAgunan} onChange={setPakaiAgunan} />
                     </fieldset>
 
                     <fieldset className="space-y-2 rounded-md border p-3">

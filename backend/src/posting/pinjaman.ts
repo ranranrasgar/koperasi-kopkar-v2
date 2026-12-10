@@ -1,9 +1,11 @@
 import type { Db } from '../db.ts';
+import { hitungJadwalAnuitas } from './anuitas.ts';
 import { postJournal, type JournalLine } from './journal.ts';
 import { fromUnits, round2, toUnits } from './money.ts';
 import { batasPlafon, pesanPlafon } from './plafon.ts';
 import { cicilan, jadwal, jasaTotal, jatuhTempo, persenToMicro, rpAdm, rpProvisi, type Cicilan, type Terms } from './pinjaman-calc.ts';
 import { SISA_LUNAS } from '../pinjaman-sisa.ts';
+import type { SumberProses } from './sumber-proses.ts';
 
 export interface PencairanInput {
     kodeAgt: string;
@@ -16,6 +18,15 @@ export interface PencairanInput {
     persenBunga?: string | number; // bawaan: jenis_kredit.bunga_kredit
     jatuhTempoHari?: number;       // bawaan: jenis_kredit.jatuh_tempo
     keterangan?: string;           // keterangan bebas pencairan (pinjaman_tunai.keterangan, maks 255 karakter)
+    pengajuanId?: number;
+    sumberProses?: SumberProses;
+    apht?: {
+        noApht: string;
+        tglApht: string;
+        notaris: string;
+        biayaPengikatan: number;
+        premiAsuransi: number;
+    };
 }
 
 export interface PencairanResult {
@@ -30,6 +41,7 @@ const mmyy = (d: string) => d.slice(5, 7) + d.slice(2, 4);
 interface JenisKredit {
     id: string; nama_kredit: string; bunga_kredit: string; bunga_per: string; jatuh_tempo: number; mak_cicilan: number;
     persen_adm: string; persen_provisi: string; kunci_grade: boolean; maks_plafond: string; min_plafond: string; group_pinjaman: string;
+    pakai_agunan: boolean;
     akun_kredit: string; akun_jasa: string; akun_adm: string; akun_provisi: string;
 }
 
@@ -37,6 +49,7 @@ async function jenisKredit(db: Db, by: { kode?: string; id?: string }): Promise<
     const r = await db.query<JenisKredit>(
         `SELECT jk.id, jk.nama_kredit, jk.bunga_kredit, jk.bunga_per, jk.jatuh_tempo, jk.mak_cicilan, jk.persen_adm, jk.persen_provisi,
                 jk.kunci_jika_melebihi_grade = 1 AS kunci_grade, COALESCE(jk.maks_plafond, 0)::text AS maks_plafond, COALESCE(jk.min_plafond, 0)::text AS min_plafond, jk.group_pinjaman,
+                COALESCE(jk.pakai_agunan, false) AS pakai_agunan,
                 p1.kode_perkiraan akun_kredit, p2.kode_perkiraan akun_jasa, p3.kode_perkiraan akun_adm, p4.kode_perkiraan akun_provisi
            FROM jenis_kredit jk
            LEFT JOIN perkiraan p1 ON p1.id = jk.coa_kredit_id LEFT JOIN perkiraan p2 ON p2.id = jk.coa_jasa_id
@@ -60,36 +73,87 @@ export async function cairkanPinjaman(db: Db, i: PencairanInput): Promise<Pencai
     const salahPlafon = pesanPlafon(Number(fromUnits(pokok)), batasPlafon({ kunciGrade: jk.kunci_grade, maksPlafond: jk.maks_plafond }, a.rows[0].rp_grade), 'anggota', jk.min_plafond);
     if (salahPlafon) throw new Error(salahPlafon);
 
-    const perAngsuran = jk.bunga_per.toUpperCase() === 'PER ANGSURAN';
+    const isAnuitas = jk.bunga_per.toUpperCase() === 'ANUITAS';
+    const perAngsuran = jk.bunga_per.toUpperCase() === 'PER ANGSURAN' || isAnuitas;
     const persenBunga = i.persenBunga ?? jk.bunga_kredit;
     const t: Terms = { pokok, persenBunga: persenToMicro(persenBunga), perAngsuran, lama: i.lama,
         persenAdm: persenToMicro(jk.persen_adm), persenProvisi: persenToMicro(jk.persen_provisi) };
-    const jasa = jasaTotal(t);
+    const jadwalAnuitas = isAnuitas ? hitungJadwalAnuitas(Number(fromUnits(pokok)), Number(persenBunga), i.lama) : null;
+    const jasa = jadwalAnuitas ? toUnits(String(jadwalAnuitas.totalJasa)) : jasaTotal(t);
+    const admCair = rpAdm(t);
+    const provisiCair = rpProvisi(t);
     const hari = i.jatuhTempoHari ?? jk.jatuh_tempo;
 
     const urutNo = Number((await db.query("SELECT nextval('seq_pinjaman_no') v")).rows[0].v);
     const noPinjaman = `CR-${mmyy(i.tglPinjaman)}-${urutNo}`;
+    const sumberProses: SumberProses = i.sumberProses ?? (i.pengajuanId ? 'sistem_online' : 'manual');
     const h = await db.query<{ id: string }>(
         `INSERT INTO pinjaman_tunai (kode_agt, kode_kredit, no_pinjaman, no_pinjaman_urut, tgl_pinjaman, jatuh_tempo, persen_bunga, bunga_per,
             rp_pinjaman_pokok, lama_angsuran, jml_cicilan, sisa_cicilan, persen_adm, rp_adm, persen_provisi, rp_provisi, opr,
-            anggota_id, jenis_kredit_id, kas_perkiraan_id, keterangan)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id`,
+            anggota_id, jenis_kredit_id, kas_perkiraan_id, keterangan, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING id`,
         [i.kodeAgt, i.kodeKredit, noPinjaman, urutNo, i.tglPinjaman, hari, persenBunga, perAngsuran ? 1 : i.lama,
-         fromUnits(pokok), i.lama, jk.persen_adm, fromUnits(rpAdm(t)), jk.persen_provisi, fromUnits(rpProvisi(t)), i.opr,
-         a.rows[0].id, jk.id, i.kasPerkiraanId, i.keterangan?.trim().slice(0, 255) || null]);
+         fromUnits(pokok), i.lama, jk.persen_adm, fromUnits(admCair), jk.persen_provisi, fromUnits(provisiCair), i.opr,
+         a.rows[0].id, jk.id, i.kasPerkiraanId, i.keterangan?.trim().slice(0, 255) || null, sumberProses]);
     const pinjamanId = h.rows[0].id;
     // Pengajuan jenis ini yang disetujui untuk anggota ini sudah terpenuhi oleh pencairan ini (lewat tombol Cairkan atau form biasa).
     await db.query('UPDATE pengajuan_pinjaman SET menunggu_cair = false WHERE anggota_id = $1 AND jenis_kredit_id = $2 AND menunggu_cair', [a.rows[0].id, jk.id]);
 
+    if (jk.pakai_agunan || i.pengajuanId || i.apht) {
+        let targetPengajuanId = i.pengajuanId ?? null;
+        if (!targetPengajuanId) {
+            const fp = await db.query<{ id: string }>(
+                `SELECT pp.id FROM pengajuan_pinjaman pp
+                  JOIN pinjaman_agunan pa ON pa.pengajuan_id = pp.id
+                 WHERE pp.anggota_id = $1 AND pp.jenis_kredit_id = $2 AND pp.status = 'Y'
+                 ORDER BY pp.id DESC LIMIT 1`,
+                [a.rows[0].id, jk.id],
+            );
+            targetPengajuanId = fp.rows[0] ? Number(fp.rows[0].id) : null;
+        }
+        if (targetPengajuanId) {
+            await db.query(
+                `UPDATE pinjaman_agunan
+                    SET pinjaman_tunai_id = $1,
+                        tahap = 'cair',
+                        no_apht = COALESCE(NULLIF($2, ''), no_apht),
+                        tgl_apht = COALESCE($3::date, tgl_apht),
+                        notaris = COALESCE(NULLIF($4, ''), notaris),
+                        biaya_pengikatan = COALESCE($5, biaya_pengikatan),
+                        premi_asuransi = COALESCE($6, premi_asuransi),
+                        diubah_pada = now()
+                  WHERE pengajuan_id = $7`,
+                [
+                    pinjamanId,
+                    i.apht?.noApht?.trim() ?? '',
+                    i.apht?.tglApht || null,
+                    i.apht?.notaris?.trim() ?? '',
+                    i.apht?.biayaPengikatan ?? null,
+                    i.apht?.premiAsuransi ?? null,
+                    targetPengajuanId,
+                ],
+            );
+        }
+    }
+
     const urutR = Number((await db.query("SELECT nextval('seq_pinjaman_rincian_urut') v")).rows[0].v);
     await db.query(
         `INSERT INTO pinjaman_tunai_rincian (no_bukti, urut, no_pinjaman, deskripsi, kredit_pokok, saldo_pokok, kredit_bunga, saldo_bunga,
-            angsuran_ke, tanggal_angsuran, pinjaman_tunai_id)
-         VALUES ($1,$2,$1,'PENCAIRAN PINJAMAN',$3,$3,$4,$4,0,$5,$6)`,
-        [noPinjaman, urutR, fromUnits(pokok), fromUnits(jasa), i.tglPinjaman, pinjamanId]);
+            angsuran_ke, tanggal_angsuran, pinjaman_tunai_id, sumber_proses)
+         VALUES ($1,$2,$1,'PENCAIRAN PINJAMAN',$3,$3,$4,$4,0,$5,$6,$7)`,
+        [noPinjaman, urutR, fromUnits(pokok), fromUnits(jasa), i.tglPinjaman, pinjamanId, sumberProses]);
 
-    const rows = jadwal(t).map((c) => ({ ke: c.ke, tanggal: jatuhTempo(i.tglPinjaman, hari, c.ke), pokok: fromUnits(c.pokok), jasa: fromUnits(c.jasa),
-        adm: fromUnits(c.adm), provisi: fromUnits(c.provisi) }));
+    const rows = jadwalAnuitas
+        ? jadwalAnuitas.baris.map((b) => ({
+            ke: b.ke,
+            tanggal: jatuhTempo(i.tglPinjaman, hari, b.ke),
+            pokok: String(b.pokok),
+            jasa: String(b.jasa),
+            adm: '0',
+            provisi: '0',
+        }))
+        : jadwal(t).map((c) => ({ ke: c.ke, tanggal: jatuhTempo(i.tglPinjaman, hari, c.ke), pokok: fromUnits(c.pokok), jasa: fromUnits(c.jasa),
+            adm: fromUnits(c.adm), provisi: fromUnits(c.provisi) }));
     for (const r of rows) {
         const urutT = Number((await db.query("SELECT nextval('seq_pinjaman_tagih_urut') v")).rows[0].v);
         await db.query(
@@ -98,10 +162,19 @@ export async function cairkanPinjaman(db: Db, i: PencairanInput): Promise<Pencai
             [noPinjaman, urutT, r.pokok, r.jasa, r.adm, r.provisi, r.ke, r.tanggal, pinjamanId]);
     }
 
+    const lines: JournalLine[] = isAnuitas
+        ? [
+            { kodePerkiraan: jk.akun_kredit, debit: fromUnits(pokok) },
+            { kodePerkiraan: kas.rows[0].kode_perkiraan, kredit: fromUnits(pokok - admCair - provisiCair) },
+            ...(admCair > 0n ? [{ kodePerkiraan: jk.akun_adm, kredit: fromUnits(admCair) }] : []),
+            ...(provisiCair > 0n ? [{ kodePerkiraan: jk.akun_provisi, kredit: fromUnits(provisiCair) }] : []),
+        ]
+        : [{ kodePerkiraan: jk.akun_kredit, debit: fromUnits(pokok) }, { kodePerkiraan: kas.rows[0].kode_perkiraan, kredit: fromUnits(pokok) }];
+
     await postJournal(db, {
-        nomorBukti: noPinjaman, tanggal: i.tglPinjaman, opr: i.opr, sumberTipe: 'pinjaman_tunai', sumberId: pinjamanId,
+        nomorBukti: noPinjaman, tanggal: i.tglPinjaman, opr: i.opr, sumberTipe: 'pinjaman_tunai', sumberId: pinjamanId, sumberProses,
         deskripsi: `Pencairan ${jk.nama_kredit} a/n: ${a.rows[0].nama}/${a.rows[0].nik}`,
-        lines: [{ kodePerkiraan: jk.akun_kredit, debit: fromUnits(pokok) }, { kodePerkiraan: kas.rows[0].kode_perkiraan, kredit: fromUnits(pokok) }],
+        lines,
     });
     return { id: Number(pinjamanId), noPinjaman, jasaTotal: fromUnits(jasa),
         jadwal: rows.map((r) => ({ ke: r.ke, tanggal: r.tanggal, pokok: r.pokok, jasa: r.jasa })) };
@@ -124,6 +197,7 @@ export interface AngsuranInput {
      */
     dariKasir?: boolean;
     alasanJasa?: string;
+    sumberProses?: SumberProses;
 }
 
 export const MIN_ALASAN_JASA = 10;
@@ -151,23 +225,32 @@ export interface AngsuranResult {
  * cicilannya sudah penuh tetapi masih bersisa menerima satu setoran pelunasan sisa (ke-lama+1 dst). Grup lain mengikuti aturan lama.
  * Mengembalikan null bila pinjaman sudah lunas.
  */
-async function rencanaDari(db: Pick<Db, 'query'>, p: PinjamanBaris, grup: string) {
+async function rencanaDari(db: Pick<Db, 'query'>, p: PinjamanBaris, grup: string, anuitas = false) {
     const t: Terms = { pokok: toUnits(p.rp_pinjaman_pokok), persenBunga: persenToMicro(p.persen_bunga), perAngsuran: Number(p.bunga_per) === 1,
         lama: p.lama_angsuran, persenAdm: persenToMicro(p.persen_adm), persenProvisi: persenToMicro(p.persen_provisi) };
-    const s = (await db.query<{ p: string; b: string; jb: string; kp: string }>(
+    const s = (await db.query<{ p: string; b: string; jb: string; kp: string; kb: string }>(
         `SELECT COALESCE(SUM(kredit_pokok - debit_pokok),0)::text p, COALESCE(SUM(kredit_bunga - debit_bunga),0)::text b,
-                COALESCE(SUM(debit_bunga),0)::text jb, COALESCE(SUM(kredit_pokok),0)::text kp
+                COALESCE(SUM(debit_bunga),0)::text jb, COALESCE(SUM(kredit_pokok),0)::text kp, COALESCE(SUM(kredit_bunga),0)::text kb
            FROM pinjaman_tunai_rincian WHERE pinjaman_tunai_id = $1`, [p.id])).rows[0];
     const kontrak = grup === 'KOPERASI';
     const sisaPokok = toUnits(s.p), saldoBunga = toUnits(s.b);
     // Pencairan yang dibatalkan (kredit pokok dibalik sampai nol) tidak punya jasa kontrak lagi.
-    const jasaKontrak = toUnits(s.kp) > 0n ? jasaTotal(t) : 0n;
+    const jasaKontrak = toUnits(s.kp) > 0n ? (anuitas ? toUnits(s.kb) : jasaTotal(t)) : 0n;
     const sisaJasa = kontrak ? jasaKontrak - toUnits(s.jb) : saldoBunga;
     const ke = p.jml_cicilan + 1;
     if (kontrak ? sisaPokok + sisaJasa <= TOLERANSI_LUNAS : ke > p.lama_angsuran) return null;
 
     let c: Cicilan;
     if (ke > p.lama_angsuran) c = { ke, pokok: nol(sisaPokok), jasa: nol(sisaJasa), adm: 0n, provisi: 0n };
+    else if (anuitas) {
+        const tag = (await db.query<{ debit_pokok: string; debit_bunga: string; rp_adm: string; rp_provisi: string }>(
+            'SELECT debit_pokok::text, debit_bunga::text, rp_adm::text, rp_provisi::text FROM pinjaman_tunai_rincian_tagih WHERE pinjaman_tunai_id = $1 AND angsuran_ke = $2 LIMIT 1',
+            [p.id, ke])).rows[0];
+        c = tag
+            ? { ke, pokok: toUnits(tag.debit_pokok), jasa: toUnits(tag.debit_bunga), adm: toUnits(tag.rp_adm), provisi: toUnits(tag.rp_provisi) }
+            : cicilan(t, ke);
+        if (kontrak && ke === p.lama_angsuran) { c.pokok = nol(sisaPokok); c.jasa = nol(sisaJasa); }
+    }
     else {
         c = cicilan(t, ke);
         const bagian = await pembagianBank(db, p.no_pinjaman, c.pokok, c.jasa);
@@ -184,11 +267,12 @@ interface PinjamanBaris {
 
 /** Angsuran berikutnya untuk form Setoran Angsuran (nilai rupiah sebagai teks), atau null bila pinjaman sudah lunas / tidak ada. */
 export async function rencanaAngsuran(db: Pick<Db, 'query'>, noPinjaman: string) {
-    const p = (await db.query<PinjamanBaris & { grup: string }>(
-        `SELECT p.*, jk.group_pinjaman grup FROM pinjaman_tunai p JOIN jenis_kredit jk ON jk.id = p.jenis_kredit_id WHERE p.no_pinjaman = $1`,
+    const p = (await db.query<PinjamanBaris & { grup: string; anuitas: boolean }>(
+        `SELECT p.*, jk.group_pinjaman grup, upper(jk.bunga_per) = 'ANUITAS' AS anuitas
+           FROM pinjaman_tunai p JOIN jenis_kredit jk ON jk.id = p.jenis_kredit_id WHERE p.no_pinjaman = $1`,
         [noPinjaman])).rows[0];
     if (!p) return null;
-    const r = await rencanaDari(db, p, p.grup);
+    const r = await rencanaDari(db, p, p.grup, p.anuitas);
     if (!r) return null;
     return { ke: r.c.ke, lama: p.lama_angsuran, pokok: fromUnits(r.c.pokok), jasa: fromUnits(r.c.jasa), adm: fromUnits(r.c.adm), provisi: fromUnits(r.c.provisi),
         sisaPokok: fromUnits(r.sisaPokok), sisaJasa: fromUnits(r.sisaJasa), kontrak: r.kontrak, akhir: r.akhir };
@@ -236,7 +320,7 @@ export async function bayarAngsuran(db: Db, i: AngsuranInput): Promise<AngsuranR
     if (!kas.rows[0]) throw new Error(`Akun kas ${i.kasPerkiraanId} tidak ada`);
     const jk = await jenisKredit(db, { id: p.jenis_kredit_id });
 
-    const r = await rencanaDari(db, p, jk.group_pinjaman);
+    const r = await rencanaDari(db, p, jk.group_pinjaman, jk.bunga_per.toUpperCase() === 'ANUITAS');
     if (!r) throw new Error(`Pinjaman ${i.noPinjaman} sudah lunas`);
     const { c } = r, ke = c.ke;
     if (i.angsuranKe !== undefined && i.angsuranKe !== ke)
@@ -271,12 +355,13 @@ export async function bayarAngsuran(db: Db, i: AngsuranInput): Promise<AngsuranR
 
     const urut = Number((await db.query("SELECT nextval('seq_pinjaman_rincian_urut') v")).rows[0].v);
     const noBukti = `ANGS-CR-${mmyy(i.tanggal)}-${urut}`;
+    const sumberProses: SumberProses = i.sumberProses ?? 'manual';
     await db.query(
         `INSERT INTO pinjaman_tunai_rincian (no_bukti, urut, no_pinjaman, deskripsi, debit_pokok, saldo_pokok, debit_bunga, saldo_bunga,
-            rp_adm, rp_provisi, angsuran_ke, tanggal_angsuran, kas_perkiraan_id, pinjaman_tunai_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+            rp_adm, rp_provisi, angsuran_ke, tanggal_angsuran, kas_perkiraan_id, pinjaman_tunai_id, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
         [noBukti, urut, i.noPinjaman, deskripsi, fromUnits(c.pokok), fromUnits(sisaPokok), fromUnits(c.jasa), fromUnits(sisaBunga),
-         fromUnits(c.adm), fromUnits(c.provisi), ke, i.tanggal, i.kasPerkiraanId, p.id]);
+         fromUnits(c.adm), fromUnits(c.provisi), ke, i.tanggal, i.kasPerkiraanId, p.id, sumberProses]);
 
     // Tandai baris jadwal angsuran ini sebagai terbayar.
     await db.query(
@@ -287,7 +372,7 @@ export async function bayarAngsuran(db: Db, i: AngsuranInput): Promise<AngsuranR
         [ke, Math.max(p.lama_angsuran - ke, 0), i.tanggal, p.id]);
 
     await postJournal(db, {
-        nomorBukti: noBukti, tanggal: i.tanggal, opr: i.opr, sumberTipe: 'pinjaman_tunai_rincian', sumberId: p.id, noBuktiTransaksi: i.noPinjaman,
+        nomorBukti: noBukti, tanggal: i.tanggal, opr: i.opr, sumberTipe: 'pinjaman_tunai_rincian', sumberId: p.id, noBuktiTransaksi: i.noPinjaman, sumberProses,
         deskripsi: `Setoran ${jk.nama_kredit} a/n: ${p.nama}/${p.nik}`,
         lines: barisJurnalAngsuran(c, { kas: kas.rows[0].kode_perkiraan, kredit: jk.akun_kredit, jasa: jk.akun_jasa, adm: jk.akun_adm, provisi: jk.akun_provisi }),
     });

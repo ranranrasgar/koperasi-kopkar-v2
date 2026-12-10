@@ -26,6 +26,7 @@
 //    tidak pernah diposting. Pakai EXISTS, bukan JOIN, supaya baris tidak berlipat. Detail pinjaman tetap menemukannya untuk ditelusuri.
 
 import { sqlLunasTunai } from "@kopkar/backend/src/pinjaman-sisa.ts"
+import { sqlSyaratSumberProses } from "@kopkar/backend/src/posting/sumber-proses.ts"
 
 export interface FilterPinjaman {
     grup: string                 // "All" = semua grup
@@ -37,6 +38,7 @@ export interface FilterPinjaman {
     kredit: string               // kode_kredit atau "All"
     hanyaBerbuku?: boolean       // hanya pinjaman yang punya baris rincian
     status: number               // 0 semua, 1 menunggak, 2 lunas, 3 belum lunas
+    asal?: string                // filter asal posting (manual, sistem, sistem_potongan, dst)
     urutKolom: string | null     // kunci kolom hasil (daftar putih URUT_*), null = terbaru dulu
     urutArah: "ASC" | "DESC"
     limit: number
@@ -73,11 +75,13 @@ export function sqlLaporanPinjaman(f: FilterPinjaman) {
     }
     if (f.tahun) where += ` AND EXTRACT(YEAR FROM p.tgl_pinjaman) = ${p(f.tahun)}`
     if (f.bulan) where += ` AND EXTRACT(MONTH FROM p.tgl_pinjaman) = ${p(f.bulan)}`
+    const asal = sqlSyaratSumberProses("p.sumber_proses", f.asal ?? "", p)
+    if (asal) where += ` AND ${asal}`
 
     // Kolom yang boleh dipakai mengurutkan (nama kolom hasil, bukan teks bebas dari pengguna).
     // Kolom kontrak ada di baris dasar sehingga halaman bisa dipilih lebih dulu; kolom hitungan butuh buku pinjaman/jadwal untuk semua baris.
     const URUT_KONTRAK = new Set(["tgl_pinjaman", "no_pinjaman", "nama", "nik", "bank_no_rek", "bank_atas_nama", "kode_kredit", "rp_pinjaman_pokok", "uang_muka", "temp_total_plafond", "lama_angsuran",
-        "jml_cicilan", "temp_total_jasa", "rp_adm", "rp_provisi", "angs_pokok", "angs_jasa", "temp_angs_per_bulan", "opr"])
+        "jml_cicilan", "temp_total_jasa", "rp_adm", "rp_provisi", "angs_pokok", "angs_jasa", "temp_angs_per_bulan", "opr", "sumber_proses"])
     const URUT_HITUNG = new Set(["sisa_cicilan", "bayar_pokok", "bayar_bunga", "total_bayar", "sisa_pokok", "jml_tunggakan", "jatuh_tempo"])
     const kolomUrut = f.urutKolom && (URUT_KONTRAK.has(f.urutKolom) || URUT_HITUNG.has(f.urutKolom)) ? f.urutKolom : null
     const hitungDulu = !!kolomUrut && URUT_HITUNG.has(kolomUrut)
@@ -87,7 +91,7 @@ export function sqlLaporanPinjaman(f: FilterPinjaman) {
                (k.temp_total_plafond + k.temp_total_jasa) / NULLIF(k.lama_angsuran, 0) AS temp_angs_per_bulan
           FROM (
         SELECT p.id, p.tgl_pinjaman, p.no_pinjaman, p.no_pinjaman_urut, a.kode_agt, a.nik, a.nama, a.bank_no_rek, a.bank_atas_nama,
-               p.rp_pinjaman_pokok, p.rp_uang_muka AS uang_muka, p.rp_provisi, p.lama_angsuran, p.jml_cicilan, p.opr, jk.kode_kredit,
+               p.rp_pinjaman_pokok, p.rp_uang_muka AS uang_muka, p.rp_provisi, p.lama_angsuran, p.jml_cicilan, p.opr, jk.kode_kredit, p.sumber_proses,
                ROUND(p.rp_pinjaman_pokok - p.rp_uang_muka) AS temp_total_plafond,
                ROUND((p.rp_pinjaman_pokok - p.rp_uang_muka) * p.persen_adm / 100) AS rp_adm,
                (p.rp_pinjaman_pokok - p.rp_uang_muka) * p.persen_bunga / 100 * (p.lama_angsuran::numeric / NULLIF(p.bunga_per, 0)) AS temp_total_jasa
@@ -104,7 +108,7 @@ export function sqlLaporanPinjaman(f: FilterPinjaman) {
                CASE WHEN y.lunas THEN 0 ELSE GREATEST(y.jatuh_tempo_n - y.jml_cicilan, CASE WHEN y.jml_cicilan >= y.lama_angsuran THEN 1 ELSE 0 END) END AS jml_tunggakan
           FROM (
             SELECT h.id, h.tgl_pinjaman, h.no_pinjaman, h.no_pinjaman_urut, h.kode_agt, h.nik, h.nama, h.bank_no_rek, h.bank_atas_nama, h.rp_pinjaman_pokok, h.uang_muka, h.rp_provisi, h.rp_adm,
-                   h.temp_total_plafond, h.temp_total_jasa, h.lama_angsuran, h.jml_cicilan, h.opr, h.kode_kredit,
+                   h.temp_total_plafond, h.temp_total_jasa, h.lama_angsuran, h.jml_cicilan, h.opr, h.kode_kredit, h.sumber_proses,
                    h.angs_pokok, h.angs_jasa, h.temp_angs_per_bulan,
                    s.sisa_pokok AS sisa_buku, ROUND(h.temp_total_plafond * c.porsi) AS pokok_jadwal,
                    s.dibayar_pokok AS bayar_pokok, s.dibayar_bunga AS bayar_bunga, s.dibayar_pokok + s.dibayar_bunga AS total_bayar,

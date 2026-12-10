@@ -18,7 +18,7 @@ import { AnggotaPicker, Field, FormCard, HasilTransaksi, JadwalTable, KasSelect,
 export interface JenisKreditOpsi {
     kode_kredit: string; nama_kredit: string; group_pinjaman: string; bunga_kredit: number; bunga_per: string
     mak_cicilan: number; persen_adm: number; persen_provisi: number; jatuh_tempo: number; hide: boolean
-    kunci_staff: boolean; kunci_sisa: boolean; kunci_grade: boolean; maks_plafond: number; min_plafond: number
+    kunci_staff: boolean; kunci_sisa: boolean; kunci_grade: boolean; maks_plafond: number; min_plafond: number; pakai_agunan: boolean
 }
 
 type Pratinjau = Awaited<ReturnType<typeof pratinjauPinjamanAction>>
@@ -27,7 +27,11 @@ type Pratinjau = Awaited<ReturnType<typeof pratinjauPinjamanAction>>
 const KAS_BAWAAN = "1.1.01.41"
 
 /** Isi awal dari pengajuan kredit yang disetujui. */
-export interface AwalPinjaman extends AnggotaRingkas { kode_kredit: string; pokok: string; lama: number; persen_bunga: string }
+export interface AwalPinjaman extends AnggotaRingkas {
+    kode_kredit: string; pokok: string; lama: number; persen_bunga: string
+    pengajuan_id?: number; no_apht?: string | null; tgl_apht?: string | null; notaris?: string | null
+    biaya_pengikatan?: number | null; premi_asuransi?: number | null
+}
 
 export function PinjamanForm({ jenis, akunKas, hariIni, awal, bolehUbahBunga = false }: { jenis: JenisKreditOpsi[]; akunKas: Akun[]; hariIni: string; awal?: AwalPinjaman; bolehUbahBunga?: boolean }) {
     const sp = useSearchParams()
@@ -40,6 +44,12 @@ export function PinjamanForm({ jenis, akunKas, hariIni, awal, bolehUbahBunga = f
     const [lama, setLama] = useState(awal ? String(awal.lama) : "")
     const [persenBunga, setPersenBunga] = useState(awal ? String(Number(awal.persen_bunga)) : "")
     const [keterangan, setKeterangan] = useState("")
+    const [noApht, setNoApht] = useState(awal?.no_apht ?? "")
+    const [tglApht, setTglApht] = useState(awal?.tgl_apht ?? hariIni)
+    const [notaris, setNotaris] = useState(awal?.notaris ?? "")
+    const [biayaPengikatan, setBiayaPengikatan] = useState(awal?.biaya_pengikatan ? String(Math.round(awal.biaya_pengikatan)) : "0")
+    const [premiAsuransi, setPremiAsuransi] = useState(awal?.premi_asuransi ? String(Math.round(awal.premi_asuransi)) : "0")
+    const [aphtTerikat, setAphtTerikat] = useState(false)
     const [pratinjau, setPratinjau] = useState<Pratinjau>(null)
     const form = useRef<HTMLFormElement>(null)
     const [riwayat, setRiwayat] = useState<RiwayatAnggota | null>(null)
@@ -97,7 +107,7 @@ export function PinjamanForm({ jenis, akunKas, hariIni, awal, bolehUbahBunga = f
     }, [kodeKredit, tanggal, pokok, lama, persenBunga])
 
     useEffect(() => {
-        if (hasil?.ok) { setPokok(""); setLama(""); setPersenBunga(""); setKeterangan(""); setAnggota(null) }
+        if (hasil?.ok) { setPokok(""); setLama(""); setPersenBunga(""); setKeterangan(""); setNoApht(""); setNotaris(""); setBiayaPengikatan("0"); setPremiAsuransi("0"); setAphtTerikat(false); setAnggota(null) }
     }, [hasil])
 
     return (
@@ -114,6 +124,7 @@ export function PinjamanForm({ jenis, akunKas, hariIni, awal, bolehUbahBunga = f
                     <FormCard title="Pencairan Pinjaman Tunai"
                     description="Mencatat header pinjaman, baris pencairan, jadwal tagih, dan jurnal (debit piutang, kredit kas) dalam satu transaksi.">
                     <form ref={form} onSubmit={onSubmit} className="space-y-4">
+                        {awal?.pengajuan_id && <input type="hidden" name="pengajuanId" value={awal.pengajuan_id} />}
                         <Field label="Anggota" htmlFor="anggota">
                             <AnggotaPicker value={anggota} onChange={setAnggota} />
                         </Field>
@@ -165,6 +176,35 @@ export function PinjamanForm({ jenis, akunKas, hariIni, awal, bolehUbahBunga = f
                                 <Input id="keterangan" name="keterangan" maxLength={255} value={keterangan} onChange={(e) => setKeterangan(e.target.value)} placeholder="Mis. Pencairan dilakukan di Bank OCBC NISP" />
                             </Field>
                         </div>
+                        {jk?.pakai_agunan && (
+                            <section className="space-y-3 rounded-md border border-emerald-300 bg-emerald-50/40 p-3.5 text-sm dark:border-emerald-900/50 dark:bg-emerald-950/10" aria-label="Pengikatan APHT dan Asuransi">
+                                <div>
+                                    <h3 className="font-semibold text-emerald-900 dark:text-emerald-200">Pengikatan APHT / Notaris & Asuransi</h3>
+                                    <p className="text-xs text-muted-foreground">Wajib dilengkapi dan dikonfirmasi sebelum pencairan pinjaman beragunan.</p>
+                                </div>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <Field label="Nomor Akta APHT" htmlFor="noApht">
+                                        <Input id="noApht" name="noApht" required maxLength={60} value={noApht} onChange={(e) => setNoApht(e.target.value)} placeholder="Contoh: APHT-012/2026" />
+                                    </Field>
+                                    <Field label="Tanggal Pengikatan APHT" htmlFor="tglApht">
+                                        <Input id="tglApht" name="tglApht" type="date" required value={tglApht} onChange={(e) => setTglApht(e.target.value)} />
+                                    </Field>
+                                    <Field label="Nama Notaris / PPAT" htmlFor="notaris" className="sm:col-span-2">
+                                        <Input id="notaris" name="notaris" required maxLength={100} value={notaris} onChange={(e) => setNotaris(e.target.value)} placeholder="Nama Notaris / PPAT rekanan" />
+                                    </Field>
+                                    <Field label="Biaya Pengikatan APHT / Notaris (Rp)" htmlFor="biayaPengikatan">
+                                        <InputUang id="biayaPengikatan" name="biayaPengikatan" value={biayaPengikatan} onChange={setBiayaPengikatan} />
+                                    </Field>
+                                    <Field label="Premi Asuransi Jiwa & Kebakaran (Rp)" htmlFor="premiAsuransi">
+                                        <InputUang id="premiAsuransi" name="premiAsuransi" value={premiAsuransi} onChange={setPremiAsuransi} />
+                                    </Field>
+                                </div>
+                                <label className="flex items-start gap-2 pt-1 text-xs font-medium">
+                                    <input type="checkbox" name="aphtTerikat" value="1" checked={aphtTerikat} onChange={(e) => setAphtTerikat(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border" />
+                                    <span>Saya memastikan akta APHT/Notaris & polis asuransi sudah ditandatangani, rincian biaya telah disampaikan transparan ke anggota, dan sertifikat asli disimpan koperasi.</span>
+                                </label>
+                            </section>
+                        )}
                         {pesanKunci && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{pesanKunci}</p>}
                         {pesanBatas && <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{pesanBatas}</p>}
                         <HasilTransaksi hasil={hasil} />
@@ -183,7 +223,7 @@ export function PinjamanForm({ jenis, akunKas, hariIni, awal, bolehUbahBunga = f
                                     <ArrowLeft className="mr-1.5 h-4 w-4" /> Batal
                                 </Link>
                             </Button>
-                            <SubmitButton pending={pending} disabled={!anggota || !kodeKredit || Boolean(pesanBatas) || Boolean(pesanKunci)}>Cairkan Pinjaman</SubmitButton>
+                            <SubmitButton pending={pending} disabled={!anggota || !kodeKredit || Boolean(pesanBatas) || Boolean(pesanKunci) || (Boolean(jk?.pakai_agunan) && (!aphtTerikat || !noApht.trim() || !notaris.trim()))}>Cairkan Pinjaman</SubmitButton>
                         </div>
                     </form>
                 </FormCard>
@@ -194,8 +234,14 @@ export function PinjamanForm({ jenis, akunKas, hariIni, awal, bolehUbahBunga = f
                         <div className="space-y-2 text-sm">
                             <div className="grid grid-cols-2 gap-1">
                                 <span className="text-muted-foreground">Total jasa</span><span className="text-right font-semibold tabular-nums">{formatRupiah(pratinjau.jasaTotal)}</span>
-                                <span className="text-muted-foreground">Adm (angsuran 1)</span><span className="text-right tabular-nums">{formatRupiah(pratinjau.adm)}</span>
-                                <span className="text-muted-foreground">Provisi (angsuran 1)</span><span className="text-right tabular-nums">{formatRupiah(pratinjau.provisi)}</span>
+                                <span className="text-muted-foreground">{pratinjau.anuitas ? "Adm (dipotong saat cair)" : "Adm (angsuran 1)"}</span><span className="text-right tabular-nums">{formatRupiah(pratinjau.adm)}</span>
+                                <span className="text-muted-foreground">{pratinjau.anuitas ? "Provisi (saat cair)" : "Provisi (angsuran 1)"}</span><span className="text-right tabular-nums">{formatRupiah(pratinjau.provisi)}</span>
+                                {pratinjau.anuitas && Number(pokok) > 0 && (
+                                    <>
+                                        <span className="font-medium text-emerald-700">Dana bersih ditransfer</span>
+                                        <span className="text-right font-semibold tabular-nums text-emerald-700">{formatRupiah(Number(pokok) - pratinjau.adm - pratinjau.provisi)}</span>
+                                    </>
+                                )}
                             </div>
                             <JadwalTable jadwal={pratinjau.jadwal} />
                         </div>

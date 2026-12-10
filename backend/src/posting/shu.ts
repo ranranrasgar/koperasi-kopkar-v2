@@ -110,7 +110,7 @@ export async function tutupBuku(db: Db, i: { tahun: number; opr: string }): Prom
 
     const akhir = `${tahun}-12-31`, awal = `${tahun + 1}-01-01`;
     const nomorBukti = `TBT/${yymmdd(akhir)}/001`;
-    const dasar = { nomorBukti, tanggal: akhir, deskripsi: NAMA_TUTUP(tahun), opr: i.opr, sumberTipe: null, sumberId: null, tahunPrefix: '', izinTakSeimbang: true };
+    const dasar = { nomorBukti, tanggal: akhir, deskripsi: NAMA_TUTUP(tahun), opr: i.opr, sumberTipe: null, sumberId: null, tahunPrefix: '', izinTakSeimbang: true, sumberProses: 'sistem_shu' as const };
 
     // 1. Pendapatan dan biaya dinolkan: saldo debit dikreditkan dan sebaliknya (per akun).
     const pl = await db.query<{ k: string; net: string }>(
@@ -300,10 +300,10 @@ export async function postingKeSukarela(db: Db, i: { tahun: number; tanggal: str
               WHERE tahun = $1 AND status = 0 AND ROUND(rp_bagian, 2) > 0 ORDER BY kode_agt),
          ins AS (
              INSERT INTO jurnal_umum (urutan, tanggal_jurnalumum, nomor_bukti, no_bukti_transaksi, tahun, kode_perkiraan, urut, debit_jurnalumum, kredit_jurnalumum,
-                                      deskripsi, opr, sumber_tipe, sumber_id, perkiraan_id, tgl_transaksi)
+                                      deskripsi, opr, sumber_tipe, sumber_id, perkiraan_id, tgl_transaksi, sumber_proses)
              SELECT nextval('seq_jurnal_urutan'), $2::date, 'SHU/' || $3 || '/' || t.urut, 'SHU/' || $3 || '/' || t.urut, $3, b.kode, t.urut,
                     CASE WHEN b.sisi = 'D' THEN t.jumlah ELSE 0 END, CASE WHEN b.sisi = 'K' THEN t.jumlah ELSE 0 END,
-                    $4, $5, 'shu', NULL, b.pid, $2::date
+                    $4, $5, 'shu', NULL, b.pid, $2::date, 'sistem_shu'
                FROM t CROSS JOIN (VALUES ($6, 'D', $7::bigint), ($8, 'K', $9::bigint)) AS b(kode, sisi, pid)
              RETURNING 1),
          upd AS (

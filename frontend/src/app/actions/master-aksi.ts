@@ -3,6 +3,8 @@
 import { catatAksi } from "@/lib/aktivitas"
 import { revalidatePath } from "next/cache"
 import { bahanAnggotaBaru, tambahAnggota, type LengkapAnggota } from "@kopkar/backend/src/anggota/akun.ts"
+import { importKaryawanMattel, petakanBarisKaryawan } from "@kopkar/backend/src/anggota/karyawan-mattel-import.ts"
+import { bacaCsv, bacaXlsx } from "@kopkar/backend/src/xlsx-baca.ts"
 import { batalTutupPinjaman, tutupPinjaman } from "@kopkar/backend/src/posting/penutupan.ts"
 import type { Db } from "@kopkar/backend/src/db.ts"
 import { modeUji, pool, query, tx } from "@/lib/db"
@@ -260,6 +262,35 @@ export async function hapusKaryawanMattelAction(_: HasilSimpan, f: FormData): Pr
         if (r.dipakai) throw new Salah(`Karyawan ${k.nik} sudah tertaut ke anggota atau akun aplikasi`)
         await db.query("DELETE FROM karyawan_mattel WHERE id=$1", [id])
         return `Karyawan ${k.nik} (${k.nama ?? "-"}) dihapus`
+    })
+}
+
+export async function importKaryawanMattelAction(_: HasilSimpan, f: FormData): Promise<HasilSimpan> {
+    return simpan([MENU.karyawanMattel, MENU.daftarKaryawan], "/dashboard/members/karyawan-mattel", "ubah", async (db) => {
+        const berkas = f.get("file")
+        if (!(berkas instanceof File) || berkas.size === 0) throw new Salah("Pilih file Excel (.xlsx) atau CSV terlebih dahulu")
+        if (berkas.size > 5 * 1024 * 1024) throw new Salah("Ukuran file maksimal 5 MB")
+
+        const nama = berkas.name.toLowerCase()
+        const buf = Buffer.from(await berkas.arrayBuffer())
+        let matriks: string[][]
+        try {
+            if (nama.endsWith(".xlsx")) matriks = bacaXlsx(buf)
+            else if (nama.endsWith(".csv") || nama.endsWith(".txt") || nama.endsWith(".tsv")) matriks = bacaCsv(buf.toString("utf8"))
+            else throw new Salah("Format file harus .xlsx atau .csv")
+        } catch (e) {
+            throw new Salah(e instanceof Error ? e.message : "Gagal membaca file")
+        }
+
+        let baris
+        try {
+            baris = petakanBarisKaryawan(matriks)
+        } catch (e) {
+            throw new Salah(e instanceof Error ? e.message : "Format isi file tidak valid")
+        }
+
+        const h = await importKaryawanMattel(db, baris).catch((e: Error) => { throw new Salah(e.message) })
+        return `Import ${h.total} baris selesai: ${h.ditambah} ditambahkan, ${h.diubah} diperbarui, ${h.sama} tidak berubah`
     })
 }
 

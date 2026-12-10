@@ -11,6 +11,8 @@ import { formatAngka, formatTanggal, hariIni } from "@/lib/format"
 import { wajibIzin } from "@/lib/operator"
 import { detailKpr } from "@/lib/queries/kpr"
 import { cn } from "@/lib/utils"
+import { BadgeSumberProses } from "@/components/transaksi/BadgeSumberProses"
+import { labelSumberProses } from "@kopkar/backend/src/posting/sumber-proses.ts"
 
 export const dynamic = "force-dynamic"
 
@@ -76,7 +78,7 @@ export default async function DetailKprPage(props: { params: Promise<{ no: strin
     const totJadwal = jadwal.reduce((t, j) => ({ p: t.p + Number(j.pokok), a: t.a + Number(j.total) }), { p: 0, a: 0 })
     // Cetak dan Ekspor memuat ringkasan, seluruh jadwal, dan seluruh riwayat, tidak tergantung tab yang terbuka.
     const bagian = [
-        { judul: "Ringkasan", polos: true, baris: [["Keterangan", "Nilai"], ["Status", teksStatus], ["Jenis Kredit", `${r.nama_kredit ?? "-"} (${r.kode_kredit ?? "-"})`], ["Grup", "KPR"],
+        { judul: "Ringkasan", polos: true, baris: [["Keterangan", "Nilai"], ["Status", teksStatus], ["Asal Input", labelSumberProses(r.sumber_proses)], ["Jenis Kredit", `${r.nama_kredit ?? "-"} (${r.kode_kredit ?? "-"})`], ["Grup", "KPR"],
             ["Tgl Realisasi", formatTanggal(r.tgl_pinjaman, "long")], ["Lama Angsuran", `${r.lama_angsuran} bulan, terbayar ${r.jml_cicilan}`], ["Pinjaman", rp(r.rp_pinjaman_pokok)],
             ["Angsuran / Bulan", rp(r.rp_angsuran_per_bulan)], ["Total Jasa", rp(r.jasa)], ["Sudah Dibayar", rp(totBayar.p + totBayar.b)], ["Sisa Pokok", rp(r.sisa)],
             ["Jatuh Tempo Berikut", berikut ? formatTanggal(berikut.tanggal, "long") : "-"]] },
@@ -87,9 +89,9 @@ export default async function DetailKprPage(props: { params: Promise<{ no: strin
                     b.length ? String(b.reduce((t, x) => t + x.debit_pokok + x.debit_bunga, 0)) : "", b.map((x) => x.no_bukti).join(", ")]
             }),
             ["", "Total", String(totJadwal.p), "0", String(totJadwal.a), "", "", String(totBayar.p + totBayar.b), ""]] },
-        { judul: "Riwayat Pembayaran", baris: [["Ke", "Tanggal", "No. Bukti", "Keterangan", "Bayar Pokok", "Bayar Jasa", "Cair Pokok", "Jasa Dibebankan", "Sisa Pokok"],
-            ...baris.map((b) => [String(b.angsuran_ke), b.tanggal_angsuran, b.no_bukti ?? "", b.deskripsi ?? "", String(b.debit_pokok), String(b.debit_bunga), String(b.kredit_pokok), String(b.kredit_bunga), String(b.saldo)]),
-            ["", "", "", "Total", String(totBayar.p), String(totBayar.b), String(totCair.p), String(totCair.b), String(saldo)]] },
+        { judul: "Riwayat Pembayaran", baris: [["Ke", "Tanggal", "No. Bukti", "Asal", "Keterangan", "Bayar Pokok", "Bayar Jasa", "Cair Pokok", "Jasa Dibebankan", "Sisa Pokok"],
+            ...baris.map((b) => [String(b.angsuran_ke), b.tanggal_angsuran, b.no_bukti ?? "", labelSumberProses(b.sumber_proses), b.deskripsi ?? "", String(b.debit_pokok), String(b.debit_bunga), String(b.kredit_pokok), String(b.kredit_bunga), String(b.saldo)]),
+            ["", "", "", "", "Total", String(totBayar.p), String(totBayar.b), String(totCair.p), String(totCair.b), String(saldo)]] },
     ]
 
     return (
@@ -101,6 +103,7 @@ export default async function DetailKprPage(props: { params: Promise<{ no: strin
             <div className="flex flex-wrap items-center gap-3">
                 <h1 className="font-mono text-2xl font-semibold tracking-tight">{r.no_pinjaman}</h1>
                 {statusUtama}
+                <BadgeSumberProses kode={r.sumber_proses} />
                 {!r.aktif && <Lencana teks="Anggota non-aktif" warna="abu" />}
                 <div className="ml-auto flex flex-wrap items-center gap-2 print:hidden">
                     <TombolCetak judul={judulCetak} subjudul={subjudulCetak} bagian={bagian} />
@@ -119,6 +122,7 @@ export default async function DetailKprPage(props: { params: Promise<{ no: strin
                     <Isi label="Grup">KPR</Isi>
                     <Isi label="Tgl Realisasi">{formatTanggal(r.tgl_pinjaman, "long")}</Isi>
                     <Isi label="Lama Angsuran">{r.lama_angsuran} bulan · terbayar {r.jml_cicilan}</Isi>
+                    <Isi label="Asal Input">{labelSumberProses(r.sumber_proses)}</Isi>
                     <Isi label="Pinjaman" tebal>{rp(r.rp_pinjaman_pokok)}</Isi>
                     <Isi label="Angsuran / Bulan" tebal>{rp(r.rp_angsuran_per_bulan)}</Isi>
                     <Isi label="Total Jasa">{rp(r.jasa)}</Isi>
@@ -196,6 +200,7 @@ export default async function DetailKprPage(props: { params: Promise<{ no: strin
                                     <th className={`${th} text-center w-12`}>Ke</th>
                                     <th className={`${th} text-left`}>Tanggal</th>
                                     <th className={`${th} text-left`}>No. Bukti</th>
+                                    <th className={`${th} text-left`}>Asal</th>
                                     <th className={`${th} text-left`}>Keterangan</th>
                                     <th className={`${th} text-right`}>Bayar Pokok</th>
                                     <th className={`${th} text-right`}>Bayar Jasa</th>
@@ -211,6 +216,7 @@ export default async function DetailKprPage(props: { params: Promise<{ no: strin
                                         <td className="px-3 py-2 text-center text-muted-foreground">{b.angsuran_ke}</td>
                                         <td className="px-3 py-2 whitespace-nowrap">{formatTanggal(b.tanggal_angsuran)}</td>
                                         <td className="px-3 py-2 font-mono text-xs">{b.no_bukti}</td>
+                                        <td className="px-3 py-2"><BadgeSumberProses kode={b.sumber_proses} /></td>
                                         <td className="px-3 py-2">{b.deskripsi}</td>
                                         <td className="px-3 py-2 text-right tabular-nums">{b.debit_pokok ? formatAngka(b.debit_pokok) : ""}</td>
                                         <td className="px-3 py-2 text-right tabular-nums">{b.debit_bunga ? formatAngka(b.debit_bunga) : ""}</td>
@@ -226,7 +232,7 @@ export default async function DetailKprPage(props: { params: Promise<{ no: strin
                             </tbody>
                             <tfoot className="border-t-2 bg-muted/60 font-semibold">
                                 <tr>
-                                    <td colSpan={4} className="px-3 py-2 text-right">Total</td>
+                                    <td colSpan={5} className="px-3 py-2 text-right">Total</td>
                                     <td className="px-3 py-2 text-right tabular-nums">{formatAngka(totBayar.p)}</td>
                                     <td className="px-3 py-2 text-right tabular-nums">{formatAngka(totBayar.b)}</td>
                                     <td className="px-3 py-2 text-right tabular-nums">{formatAngka(totCair.p)}</td>

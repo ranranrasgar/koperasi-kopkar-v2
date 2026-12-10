@@ -16,6 +16,7 @@ export default async function LoansPage(props: PageProps<"/dashboard/loans">) {
         lunas: parseInt(sp(s, "lunas") || "0", 10) || 0,
         bulan: sp(s, "bulan"),
         tahun: sp(s, "tahun"),
+        asal: sp(s, "asal"),
     }
     return <LoansDashboard data={data} filter={filter} jenisKredit={jenis} daftarTahun={tahun.map((t) => t.tahun)} />
 }

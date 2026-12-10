@@ -51,6 +51,8 @@ Pastikan aplikasi tidak sedang **Mode Uji**, karena dalam mode itu perbaikan tid
 | **Cicilan selesai masih bersaldo** | Apakah pinjaman dilunasi langsung ke bank atau di-top-up | **Tutup Pinjaman** tidak bisa dipakai karena cicilannya sudah selesai. Bila piutang di neraca harus dikeluarkan: jurnal koreksi. Bila tidak: biarkan dengan catatan |
 | **Pokok dibayar melebihi pinjaman** | Apakah ada angsuran dobel | Angsuran terakhir yang dobel: batalkan. Selain itu: jurnal koreksi, dan bila uangnya harus dikembalikan, catat pengembaliannya bersama akuntan |
 | **Angsuran dengan jasa di bawah jadwal** | Apakah pembebasan jasanya disetujui pengurus; alasan ada di keterangan (wajib sejak 14 November 2026) | Disetujui: biarkan, pendapatan jasa memang tidak masuk. Pinjaman yang sebenarnya dibatalkan anggota: batalkan angsurannya lalu Batalkan Pencairan. Jasa yang seharusnya ditagih: tagih lewat angsuran berikutnya atau jurnal bersama akuntan |
+| **Kas/bank di rincian berbeda dengan jurnal** | Buka jurnal bukti itu dan pastikan kas/bank yang benar | Jurnal benar: ubah/simpan ulang di **Jurnal Umum** (sejak 10 Desember 2026 otomatis menyelaraskan kartu rincian). Jurnal salah: perbaiki akun kas di **Jurnal Umum** lalu cek kartu |
+| **Pembatalan beda bulan di tahun yang sama** | Pastikan rekonsiliasi bank bulan asal dan bulan batal | Bila pembatalan memang keliru tanggal dan periode asal masih terbuka, minta pengelola sistem menyelaraskan tanggalnya. Bila tanggal batal memang disengaja, beri catatan di rekonsiliasi bulanan |
 | **Angsuran KPR tanpa jurnal** | Mutasi bank bulan itu | Sama dengan angsuran pinjaman tunai |
 | **Nilai angsuran KPR berbeda** | Buku KPR dibanding jurnalnya | Sama dengan nilai angsuran pinjaman tunai |
 | **Pokok KPR dibayar berlebih** | Apakah ada angsuran dobel | Sama dengan pokok pinjaman dibayar berlebih |
@@ -63,7 +65,7 @@ Bagian lain halaman ini diselesaikan seperti berikut.
 
 ### Memakai jurnal susulan
 
-Jendelanya menampilkan jurnal yang akan dibuat, dengan rumus dan akun yang sama dengan posting aslinya. Isi alasan minimal 10 karakter, misalnya hasil pencocokan mutasi bank, lalu simpan. Jurnal memakai nomor bukti dan tanggal transaksi aslinya, jadi temuan itu hilang dari daftar dan tercatat di Riwayat koreksi.
+Jendelanya menampilkan jurnal yang akan dibuat, dengan rumus dan akun yang sama dengan posting aslinya. Sistem juga menampilkan **peringatan** bila menemukan jurnal manual (`JU/` atau `BB/`) berdekatan tanggal dengan nama/nilai yang mirip atau pinjaman tanpa baris pencairan. Isi alasan minimal 10 karakter, misalnya hasil pencocokan mutasi bank, lalu simpan. Jurnal memakai nomor bukti dan tanggal transaksi aslinya, jadi temuan itu hilang dari daftar dan tercatat di Riwayat koreksi.
 
 Jurnal susulan ditolak dalam keadaan berikut. Tahun tertutup baru ditolak saat menekan simpan.
 
@@ -73,10 +75,11 @@ Jurnal susulan ditolak dalam keadaan berikut. Tahun tertutup baru ditolak saat m
 | Akun kas tidak tercatat di transaksi, umumnya data lama | Tentukan akunnya dari mutasi bank, lalu jurnal koreksi |
 | Bukti sudah punya jurnal | Tidak perlu tindakan, atau periksa di temuan nilai berbeda |
 | Bukti sudah dibatalkan | Tidak perlu tindakan |
+| Pinjaman tanpa rincian dengan pinjaman identik lain | Diduga duplikat gagal input: jangan buat jurnal susulan; periksa bukti yang benar dan hapus/batalkan duplikatnya bersama pengelola sistem |
 
 ### Memakai pembatalan
 
-Pembatalan tidak menghapus transaksi. Sistem membuat bukti pembalik bertanggal hari ini, jadi bisa dipakai untuk transaksi tahun lama. Bila transaksi asalnya berjurnal, jurnalnya ikut dibalik.
+Pembatalan tidak menghapus transaksi. Sistem membuat bukti pembalik bertanggal hari ini, jadi bisa dipakai untuk transaksi tahun lama. Bila transaksi asalnya berjurnal, jurnalnya ikut dibalik. Jika tanggal pembalik jatuh di bulan berbeda pada tahun yang sama, sistem memberi peringatan agar mutasi bulanan tidak bergeser tanpa disadari.
 
 - Angsuran hanya bisa dibatalkan mulai dari yang terakhir. Pencairan harus sudah tidak punya angsuran.
 - Transaksi dari Potongan Gaji tidak bisa dibatalkan satu per satu, dan bukti SHU dikoreksi lewat menu SHU atau jurnal.
@@ -104,8 +107,10 @@ Jurnal koreksi memperbaiki Buku Besar, tetapi nomor buktinya berbeda. Karena itu
 | Pinjaman Tunai | Cicilan selesai tetapi masih bersaldo | Saldo pokok masih lebih dari Rp 100 |
 | Pinjaman Tunai | Pokok dibayar melebihi pinjaman | Pokok yang dibayar melebihi pokok pinjaman lebih dari Rp 100 |
 | Pinjaman Tunai | Angsuran dengan jasa di bawah jadwal | Jasa yang dibayar kurang dari jadwal tagih angsuran itu (nilai = selisihnya). Pada pinjaman koperasi selisih ini tetap tertagih sampai angsuran terakhir. Pinjaman bank tidak diperiksa |
+| Pinjaman Tunai | Kas/bank di rincian berbeda dengan jurnal | Pilihan kas/bank di kartu rincian angsuran berbeda dengan akun kas/bank di Buku Besar |
 | KPR | Angsuran tanpa jurnal, nilai berbeda, pokok dibayar berlebih | Sama seperti pinjaman tunai. Pencairan KPR memang tidak berjurnal |
 | Jurnal | Jurnal pembatalan tidak berpasangan | Transaksi yang dibatalkan, tetapi jurnal asal dan pembaliknya tidak lagi saling meniadakan per akun (salah satunya pernah dihapus atau diubah). Nilai = selisih yang tertinggal di saldo akun |
+| Jurnal | Pembatalan beda bulan di tahun yang sama | Pembatalan dilakukan di bulan berbeda dengan transaksi asalnya pada tahun yang sama, sehingga mutasi bank bulan asal dan bulan batal bergeser |
 
 Bagian **Buku Besar** menampilkan jumlah bukti tidak seimbang dan baris ke akun yang tidak ada di COA, dengan tautan ke **Jurnal Bermasalah**.
 

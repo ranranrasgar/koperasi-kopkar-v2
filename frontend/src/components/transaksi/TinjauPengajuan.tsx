@@ -10,6 +10,7 @@ import { bukaCetak, esc } from "@/lib/cetak-klien"
 import type { Pengajuan } from "@/lib/queries/keanggotaan"
 import { formatAngka2, formatRupiah, formatTanggal } from "@/lib/format"
 import { EmailAnggotaPengajuan } from "./EmailAnggotaPengajuan"
+import { PanelAgunanTinjau } from "./PanelAgunanTinjau"
 import { RiwayatAnggotaPanel, RingkasRisiko } from "./RiwayatAnggota"
 import { beriTahu } from "@/components/ui/Tanya"
 
@@ -180,6 +181,18 @@ export function TinjauPengajuan({ p, onTutup, onPutuskan, sibuk }: {
                         </dl>
                     </section>
                     <PotonganGaji t={t} gaji={gaji} setGaji={setGaji} />
+                    {t.agunan && (
+                        <PanelAgunanTinjau
+                            key={`${p.id}-${t.agunan.tahap}-${t.agunan.nilai_pasar ?? 0}-${t.agunan.dsr_persen ?? 0}`}
+                            pengajuanId={p.id}
+                            pokokDiajukan={i.rp_pinjaman_pokok}
+                            angsuranBaru={t.estimasi?.berikutnya ?? 0}
+                            angsuranKoperasiAktif={t.potongan.angsuran.reduce((x, a) => x + a.jumlah, 0)}
+                            agunan={t.agunan}
+                            dokumen={t.dokumen}
+                            onSaved={() => { tinjauPengajuanAction(p.id).then(setData) }}
+                        />
+                    )}
                     <RiwayatAnggotaPanel data={t.riwayat} batas={t.batas} />
                     </div>
                     {p.status === "P" && (

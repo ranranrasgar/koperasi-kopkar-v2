@@ -232,7 +232,7 @@ export async function simpanJenisPinjamanAction(_: HasilSimpan, f: FormData): Pr
         const grup = teks(f, "group_pinjaman", "Grup", true)
         if (!["KOPERASI", "BANK / PIHAK LAIN", "KPR"].includes(grup)) throw new Salah("Grup tidak dikenal")
         const bungaPer = teks(f, "bunga_per", "Bunga per", true)
-        if (!["PER ANGSURAN", "PER LAMA ANGSURAN"].includes(bungaPer)) throw new Salah("Bunga per tidak dikenal")
+        if (!["PER ANGSURAN", "PER LAMA ANGSURAN", "ANUITAS"].includes(bungaPer)) throw new Salah("Bunga per tidak dikenal")
         const jenis = teks(f, "jenis_pinjaman", "Jenis", true)
         if (!["Pinjaman Uang", "Pinjaman Barang"].includes(jenis)) throw new Salah("Jenis tidak dikenal")
         // Berurutan: satu koneksi transaksi tidak bisa menjalankan query paralel.
@@ -252,13 +252,13 @@ export async function simpanJenisPinjamanAction(_: HasilSimpan, f: FormData): Pr
             angka(f, "mak_cicilan", "Maks. lama cicilan", { min: 0, bulat: true }), angka(f, "jatuh_tempo", "Tgl. jatuh tempo", { min: 1, maks: 31, bulat: true }),
             cek("hide"), k.id, k.pr_id, j.id, j.pr_id, a.id, a.pr_id, p.id, p.pr_id,
             adm ? 1 : 0, denda ? 1 : 0, persen("persen_denda", "Denda (%)", denda), cek("pakai_um") ? 1 : 0, cek("kunci_jika_melebihi_grade") ? 1 : 0,
-            cek("kunci_hanya_untuk_staff") ? 1 : 0, cek("kunci_jika_sisa") ? 1 : 0, cek("hitung_shu") ? 1 : 0, maksPlafond, minPlafond]
+            cek("kunci_hanya_untuk_staff") ? 1 : 0, cek("kunci_jika_sisa") ? 1 : 0, cek("hitung_shu") ? 1 : 0, maksPlafond, minPlafond, cek("pakai_agunan")]
         if (id) {
             const { rows: r } = await db.query(`UPDATE jenis_kredit SET nama_kredit=$1, group_pinjaman=$2, jenis_pinjaman=$3, bunga_per=$4, bunga_kredit=$5,
                 persen_adm=$6, persen_provisi=$7, mak_cicilan=$8, jatuh_tempo=$9, hide=$10, coa_kredit_id=$11, coa_kredit=$12, coa_jasa_id=$13,
                 coa_jasa=$14, coa_adm_id=$15, coa_adm=$16, coa_provisi_id=$17, coa_provisi=$18, pakai_adm=$19, pakai_denda=$20, persen_denda=$21,
-                pakai_um=$22, kunci_jika_melebihi_grade=$23, kunci_hanya_untuk_staff=$24, kunci_jika_sisa=$25, hitung_shu=$26, maks_plafond=$27, min_plafond=$28
-                WHERE id=$29 RETURNING kode_kredit`, [...v, id])
+                pakai_um=$22, kunci_jika_melebihi_grade=$23, kunci_hanya_untuk_staff=$24, kunci_jika_sisa=$25, hitung_shu=$26, maks_plafond=$27, min_plafond=$28, pakai_agunan=$29
+                WHERE id=$30 RETURNING kode_kredit`, [...v, id])
             if (r.length === 0) throw new Salah("Jenis pinjaman tidak ada")
             return "Jenis pinjaman disimpan"
         }
@@ -269,7 +269,7 @@ export async function simpanJenisPinjamanAction(_: HasilSimpan, f: FormData): Pr
         await db.query(`INSERT INTO jenis_kredit (nama_kredit, group_pinjaman, jenis_pinjaman, bunga_per, bunga_kredit, persen_adm, persen_provisi,
             mak_cicilan, jatuh_tempo, hide, coa_kredit_id, coa_kredit, coa_jasa_id, coa_jasa, coa_adm_id, coa_adm, coa_provisi_id, coa_provisi,
             pakai_adm, pakai_denda, persen_denda, pakai_um, kunci_jika_melebihi_grade, kunci_hanya_untuk_staff, kunci_jika_sisa, hitung_shu, maks_plafond, min_plafond,
-            kode_kredit, type_angsuran) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,'BULANAN')`, [...v, kode])
+            pakai_agunan, kode_kredit, type_angsuran) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,'BULANAN')`, [...v, kode])
         return `Jenis pinjaman ${kode} ditambahkan`
     })
 }

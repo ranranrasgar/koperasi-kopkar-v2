@@ -4,7 +4,7 @@ import { FormCard } from "@/components/transaksi/common"
 import { ModalPosting, ModalUbah, SaklarDipotong } from "@/components/potongan/FormPotongan"
 import { CetakEksporPotongan, FilterPotongan } from "@/components/potongan/AlatPotongan"
 import { akunKas } from "@/lib/queries/akuntansi"
-import { NAMA_BAGIAN, PERIODE, STATUS_PERIODE, anggotaPeriode, bagianPeriode, kasBawaanPotongan, namaPeriode, rekapPotongan, satuPeriode } from "@/lib/queries/potongan-gaji"
+import { NAMA_BAGIAN, PERIODE, STATUS_PERIODE, anggotaPeriode, bagianPeriode, kasBawaanPotongan, namaPeriode, peringatanPeriode, rekapPotongan, satuPeriode } from "@/lib/queries/potongan-gaji"
 import { formatAngka, formatTanggal } from "@/lib/format"
 import { sp } from "@/lib/list"
 import { wajibIzin } from "@/lib/operator"
@@ -26,8 +26,8 @@ export default async function DetailPeriodePage(props: PageProps<"/dashboard/ded
     if (!PERIODE.test(periode)) notFound()
     const s = await props.searchParams
     const f = { cari: sp(s, "q"), staff: sp(s, "staff"), tampil: sp(s, "tampil") }
-    const [p, { rows, jumlah }, rekap, akun, kasBawaan, bagian] = await Promise.all([satuPeriode(periode), anggotaPeriode(periode, f),
-        rekapPotongan(periode, f), akunKas(), kasBawaanPotongan(), bagianPeriode(periode)])
+    const [p, { rows, jumlah }, rekap, akun, kasBawaan, bagian, peringatan] = await Promise.all([satuPeriode(periode), anggotaPeriode(periode, f),
+        rekapPotongan(periode, f), akunKas(), kasBawaanPotongan(), bagianPeriode(periode), peringatanPeriode(periode)])
     if (!p) notFound()
     const draf = p.status === "draf"
     const sub = `${p.anggota - p.tidak_dipotong} dari ${p.anggota} anggota dipotong`
@@ -57,6 +57,36 @@ export default async function DetailPeriodePage(props: PageProps<"/dashboard/ded
                     </div>
                 </div>
             </FormCard>
+
+            {(peringatan.bankHabisBersaldo.length > 0 || peringatan.sudahBayarBulanIni.length > 0) && (
+                <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200 space-y-3">
+                    <p className="font-semibold">Peringatan Sebelum Posting / Ekspor Tagihan Bank ({namaPeriode(periode)})</p>
+                    {peringatan.bankHabisBersaldo.length > 0 && (
+                        <div className="space-y-1 text-xs">
+                            <p className="font-medium">Pinjaman bank baru mencapai batas cicilan di sistem tetapi masih bersaldo buku (pastikan tenor asli ke bank agar tidak terlewat di potong gaji):</p>
+                            <ul className="list-disc pl-5 space-y-0.5">
+                                {peringatan.bankHabisBersaldo.map((x) => (
+                                    <li key={x.noPinjaman}>
+                                        <Link href={`/dashboard/loans/${encodeURIComponent(x.noPinjaman)}`} className="font-mono underline">{x.noPinjaman}</Link> ({x.kodeKredit}) — {x.nama}: {x.jmlCicilan}/{x.lamaAngsuran} per {formatTanggal(x.tglAkhirBayar)}, sisa buku Rp {formatAngka(x.sisa)}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                    {peringatan.sudahBayarBulanIni.length > 0 && (
+                        <div className="space-y-1 text-xs">
+                            <p className="font-medium">Pinjaman di daftar potongan bulan ini sudah memiliki setoran lain pada bulan yang sama (cek agar tidak terpotong ganda):</p>
+                            <ul className="list-disc pl-5 space-y-0.5">
+                                {peringatan.sudahBayarBulanIni.map((x) => (
+                                    <li key={`${x.noPinjaman}-${x.buktiSudahAda}`}>
+                                        <Link href={`/dashboard/loans/${encodeURIComponent(x.noPinjaman)}`} className="font-mono underline">{x.noPinjaman}</Link> ({x.grup}) — {x.nama}: ada setoran <span className="font-mono">{x.buktiSudahAda}</span> tgl {formatTanggal(x.tanggalSudahAda)} (Rp {formatAngka(x.nilaiSudahAda)}) sebelum potongan ke-{x.angsuranKe}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </div>
+            )}
 
             <FormCard title="Daftar Potongan" description={draf
                 ? "Saklar Dipotong langsung tersimpan; anggota yang dimatikan tidak ikut diposting. Klik nama anggota untuk mengubah nominal. Jumlah di bawah hanya anggota yang dipotong."

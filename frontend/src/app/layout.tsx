@@ -24,10 +24,14 @@ export const viewport: Viewport = {
     themeColor: "#1e293b",
 }
 
+// Dipasang di Server Component sebelum render pertama agar tidak memicu galat <script> Client Component di React 19.
+const SKRIP_TEMA = `(function(){try{var t=localStorage.getItem("theme")==="dark"?"dark":"light",h=document.documentElement;h.classList.remove("light","dark");h.classList.add(t);h.style.colorScheme=t}catch(e){}})();`
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     return (
         <html lang="id" suppressHydrationWarning className="h-full antialiased">
             <head>
+                <script dangerouslySetInnerHTML={{ __html: SKRIP_TEMA }} />
                 <link
                     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
                     rel="stylesheet"

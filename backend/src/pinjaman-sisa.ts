@@ -41,6 +41,8 @@ export const sqlMasihDitagih = (p = 'p') => `(CASE WHEN (SELECT jk.group_pinjama
 
 /** Ekspresi boolean: pinjaman tunai alias `p` sudah lunas. */
 export const sqlLunasTunai = (p = 'p') => `(EXISTS (SELECT 1 FROM pinjaman_penutupan tp WHERE tp.pinjaman_tunai_id = ${p}.id AND tp.dibatalkan_pada IS NULL)
-     OR CASE WHEN (SELECT jk.group_pinjaman FROM jenis_kredit jk WHERE jk.id = ${p}.jenis_kredit_id) = 'KOPERASI'
+     OR CASE WHEN (SELECT upper(jk.bunga_per) FROM jenis_kredit jk WHERE jk.id = ${p}.jenis_kredit_id) = 'ANUITAS'
+             THEN ${sqlSisaPokokBuku(p)} <= ${SISA_LUNAS}
+             WHEN (SELECT jk.group_pinjaman FROM jenis_kredit jk WHERE jk.id = ${p}.jenis_kredit_id) = 'KOPERASI'
              THEN ${sqlSisaTagihan(p)} <= ${SISA_LUNAS}
              ELSE ${p}.jml_cicilan >= ${p}.lama_angsuran OR ${sqlSisaPokokBuku(p)} <= ${SISA_LUNAS} END)`;

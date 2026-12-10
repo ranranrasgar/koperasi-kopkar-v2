@@ -20,6 +20,16 @@ Tab browser yang ditinggal atau tertutup berhenti mengirim sinyal, jadi pengguna
 
 Aplikasi Android lama tidak melaporkan menu yang dibuka, jadi kolom **Sedang di** hanya berisi *Aplikasi Android*. Statusnya berasal dari permintaan terakhir aplikasi ke server. Anggota yang sedang membaca satu layar tanpa memuat data baru bisa tampak tidak online.
 
+## Status Pemasangan Aplikasi Anggota (PWA)
+
+Selain tab **Sedang Online** dan **Riwayat Aktivitas**, tersedia tiga tab untuk memantau penggunaan aplikasi anggota:
+
+- **Sudah Install PWA:** anggota yang pernah membuka aplikasi dari ikon terpasang di layar HP/komputer (*standalone*).
+- **Pakai Web (Belum Install):** anggota yang sudah menggunakan aplikasi lewat browser biasa, tetapi belum pernah membuka dari ikon terpasang setelah fitur deteksi aktif.
+- **Belum Pakai Aplikasi:** anggota aktif yang belum pernah membuka aplikasi anggota sama sekali (baik yang sudah punya akun maupun yang belum mendaftar).
+
+Ketiga tab dilengkapi kotak pencarian dan tombol **Ekspor** ke Excel.
+
 ## Riwayat Aktivitas
 
 Saring dengan tanggal, jenis pengguna, aksi, atau kata kunci, lalu tekan **Terapkan**. **Cetak** dan **Ekspor** mengikuti tab yang terbuka. Layar memuat sampai 5.000 aktivitas terbaru.

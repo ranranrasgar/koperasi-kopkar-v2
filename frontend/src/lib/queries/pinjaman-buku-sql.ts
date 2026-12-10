@@ -1,9 +1,11 @@
 // SQL Buku Pinjaman (tanpa import server, supaya bisa diuji dari skrip): semua bukti pembayaran angsuran pinjaman tunai dan KPR, seperti Buku Simpanan.
 // Baris pencairan tidak ikut; yang tampil hanya baris bernilai bayar, termasuk angsuran yang dibatalkan dan pembaliknya.
 
-export interface FilterBukuPinjaman { grupBoleh: string[]; grup: string; kredit: string; dari: string; sampai: string; cari: string }
+import { sqlSyaratSumberProses } from "@kopkar/backend/src/posting/sumber-proses.ts"
 
-const KOLOM = `id_baris, sumber, id, pinjaman_id, urut, no_bukti, tanggal_angsuran, no_pinjaman, kode_agt, nik, nama, grup, nama_kredit, angsuran_ke, pokok, jasa, adm, provisi, total, kas, deskripsi`
+export interface FilterBukuPinjaman { grupBoleh: string[]; grup: string; kredit: string; dari: string; sampai: string; cari: string; asal?: string }
+
+const KOLOM = `id_baris, sumber, id, pinjaman_id, urut, no_bukti, tanggal_angsuran, no_pinjaman, kode_agt, nik, nama, grup, nama_kredit, angsuran_ke, pokok, jasa, adm, provisi, total, kas, deskripsi, sumber_proses`
 
 export function sqlBukuPinjaman(f: FilterBukuPinjaman) {
     const values: unknown[] = []
@@ -13,6 +15,8 @@ export function sqlBukuPinjaman(f: FilterBukuPinjaman) {
     if (f.kredit) syarat.push(`jk.kode_kredit = ${p(f.kredit)}`)
     if (f.dari) syarat.push(`r.tanggal_angsuran >= ${p(f.dari)}`)
     if (f.sampai) syarat.push(`r.tanggal_angsuran <= ${p(f.sampai)}`)
+    const asal = sqlSyaratSumberProses("r.sumber_proses", f.asal ?? "", p)
+    if (asal) syarat.push(asal)
     let cari = ""
     if (f.cari) {
         const kw = p(`%${f.cari}%`)
@@ -23,13 +27,13 @@ export function sqlBukuPinjaman(f: FilterBukuPinjaman) {
         SELECT ${KOLOM} FROM (
             SELECT 'tunai-' || r.id AS id_baris, 'tunai' AS sumber, r.id, p.id AS pinjaman_id, r.urut, r.no_bukti, r.tanggal_angsuran, p.no_pinjaman, a.kode_agt, a.nik, a.nama,
                    jk.group_pinjaman AS grup, jk.nama_kredit, r.angsuran_ke, r.debit_pokok AS pokok, r.debit_bunga AS jasa, r.rp_adm AS adm, r.rp_provisi AS provisi,
-                   r.debit_pokok + r.debit_bunga + r.rp_adm + r.rp_provisi AS total, k.nama_perkiraan AS kas, r.deskripsi
+                   r.debit_pokok + r.debit_bunga + r.rp_adm + r.rp_provisi AS total, k.nama_perkiraan AS kas, r.deskripsi, r.sumber_proses
               FROM pinjaman_tunai_rincian r JOIN pinjaman_tunai p ON p.id = r.pinjaman_tunai_id JOIN anggota a ON a.id = p.anggota_id
               JOIN jenis_kredit jk ON jk.id = p.jenis_kredit_id LEFT JOIN perkiraan k ON k.id = r.kas_perkiraan_id
              WHERE jk.group_pinjaman = ANY(${grup}::text[]) AND r.debit_pokok + r.debit_bunga + r.rp_adm + r.rp_provisi <> 0${lain} ${cari.replace("{no}", "p.no_pinjaman")}
             UNION ALL
             SELECT 'kpr-' || r.id, 'kpr', r.id, x.id, r.urut, r.no_bukti, r.tanggal_angsuran, x.no_pinjaman, a.kode_agt, a.nik, a.nama,
-                   'KPR', jk.nama_kredit, r.angsuran_ke, r.debit_pokok, r.debit_bunga, 0, 0, r.debit_pokok + r.debit_bunga, k.nama_perkiraan, r.deskripsi
+                   'KPR', jk.nama_kredit, r.angsuran_ke, r.debit_pokok, r.debit_bunga, 0, 0, r.debit_pokok + r.debit_bunga, k.nama_perkiraan, r.deskripsi, r.sumber_proses
               FROM kpr_rincian r JOIN kpr x ON x.id = r.kpr_id JOIN anggota a ON a.id = x.anggota_id
               LEFT JOIN jenis_kredit jk ON jk.id = x.jenis_kredit_id LEFT JOIN perkiraan k ON k.id = r.kas_perkiraan_id
              WHERE 'KPR' = ANY(${grup}::text[]) AND r.debit_pokok + r.debit_bunga <> 0${lain} ${cari.replace("{no}", "x.no_pinjaman")}

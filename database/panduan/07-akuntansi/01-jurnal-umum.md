@@ -8,7 +8,8 @@ menu: /dashboard/accounting/journal
 ## Membaca daftar jurnal
 
 - Baris dikelompokkan **per nomor bukti**, dengan **debit lebih dulu** lalu kredit lawannya.
-- Saring **Sumber** (Simpanan, Pencairan Pinjaman, Angsuran Pinjaman, Angsuran KPR, dan lain-lain), periode **Dari / Sampai**, atau cari nomor bukti, kode akun, atau keterangan.
+- Saring **Sumber** (Simpanan, Pencairan Pinjaman, Angsuran Pinjaman, Angsuran KPR, dan lain-lain), **Asal Posting** (Manual, Sistem: Potongan Gaji, Sistem: Online/Mobile, Sistem: SHU/Tutup Buku, Sistem: Batal/Koreksi, Data Lama Desktop), periode **Dari / Sampai**, atau cari nomor bukti, kode akun, atau keterangan.
+- Kolom **Asal** menandai apakah jurnal dicatat manual operator atau dibukukan otomatis oleh proses sistem.
 - Urutan bawaan adalah tanggal terbaru lebih dulu. Halaman memakai lebar yang sama dengan daftar lain, lengkap dengan baris per halaman dan **Cetak** serta **Ekspor**.
 
 ## Aksi per baris

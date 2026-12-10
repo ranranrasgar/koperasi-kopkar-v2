@@ -44,7 +44,7 @@ async function balikJurnal(db: Db, asal: string, pembalik: string, tanggal: stri
     const jurnal = (await db.query<{ kode_perkiraan: string; debit_jurnalumum: string; kredit_jurnalumum: string }>(
         'SELECT kode_perkiraan, debit_jurnalumum, kredit_jurnalumum FROM jurnal_umum WHERE nomor_bukti = $1 ORDER BY urutan', [asal])).rows;
     if (jurnal.length > 0) await postJournal(db, {
-        nomorBukti: pembalik, tanggal, deskripsi: deskripsi.slice(0, 200), opr, sumberTipe, sumberId,
+        nomorBukti: pembalik, tanggal, deskripsi: deskripsi.slice(0, 200), opr, sumberTipe, sumberId, sumberProses: 'sistem_batal',
         lines: jurnal.map((j) => ({ kodePerkiraan: j.kode_perkiraan, debit: j.kredit_jurnalumum, kredit: j.debit_jurnalumum })),
     });
     return jurnal;
@@ -82,8 +82,8 @@ export async function batalSimpanan(db: Db, i: BatalInput): Promise<BatalHasil &
     const ket = `Batal ${i.noBukti}: ${alasan}`.slice(0, 100);
     const ins = await db.query<{ id: string }>(
         `INSERT INTO simpanan (urut, no_bukti, jenis_simpanan, kode_agt, tgl_transaksi, jam_transaksi, deskripsi, persen_laba,
-            rp_setoran, rp_pengambilan, rp_saldo, opr, anggota_id, jenis_simpanan_id, kas_perkiraan_id)
-         VALUES ($1,$2,$3,$4,$5,LOCALTIME(0),$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+            rp_setoran, rp_pengambilan, rp_saldo, opr, anggota_id, jenis_simpanan_id, kas_perkiraan_id, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,LOCALTIME(0),$6,$7,$8,$9,$10,$11,$12,$13,$14,'sistem_batal') RETURNING id`,
         [urut, noBukti, s.jenis_simpanan, s.kode_agt, i.tanggal, ket, s.persen_laba, fromUnits(ambil), fromUnits(setor), fromUnits(saldoBaru),
          i.opr, s.anggota_id, s.jenis_simpanan_id, s.kas_perkiraan_id]);
     const jurnal = await balikJurnal(db, i.noBukti, noBukti, i.tanggal, `${ket} a/n: ${s.nama}/${s.nik}`, i.opr, 'simpanan', ins.rows[0].id);
@@ -122,8 +122,8 @@ async function batalAngsuran(db: Db, i: BatalInput): Promise<BatalHasil> {
     const ket = `Batal ${i.noBukti}: ${alasan}`.slice(0, 100);
     await db.query(
         `INSERT INTO pinjaman_tunai_rincian (no_bukti, urut, no_pinjaman, deskripsi, debit_pokok, saldo_pokok, debit_bunga, saldo_bunga,
-            rp_adm, rp_provisi, angsuran_ke, tanggal_angsuran, kas_perkiraan_id, pinjaman_tunai_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,$11,$12,$13)`,
+            rp_adm, rp_provisi, angsuran_ke, tanggal_angsuran, kas_perkiraan_id, pinjaman_tunai_id, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,$11,$12,$13,'sistem_batal')`,
         [noBukti, urut, b.nomor_pinjaman, ket, fromUnits(-toUnits(b.debit_pokok)), fromUnits(toUnits(sisa.p) + toUnits(b.debit_pokok)),
          fromUnits(-toUnits(b.debit_bunga)), fromUnits(toUnits(sisa.b) + toUnits(b.debit_bunga)),
          fromUnits(-toUnits(b.rp_adm)), fromUnits(-toUnits(b.rp_provisi)), i.tanggal, b.kas_perkiraan_id, b.pinjaman_tunai_id]);
@@ -172,8 +172,8 @@ async function batalPencairan(db: Db, i: BatalInput): Promise<BatalHasil> {
     const ket = `Batal ${i.noBukti}: ${alasan}`.slice(0, 100);
     await db.query(
         `INSERT INTO pinjaman_tunai_rincian (no_bukti, urut, no_pinjaman, deskripsi, kredit_pokok, saldo_pokok, kredit_bunga, saldo_bunga,
-            angsuran_ke, tanggal_angsuran, pinjaman_tunai_id)
-         VALUES ($1,$2,$3,$4,$5,0,$6,0,0,$7,$8)`,
+            angsuran_ke, tanggal_angsuran, pinjaman_tunai_id, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,0,$6,0,0,$7,$8,'sistem_batal')`,
         [noBukti, urut, i.noBukti, ket, fromUnits(-toUnits(sisa.p)), fromUnits(-toUnits(sisa.b)), i.tanggal, p.id]);
     await db.query('UPDATE pinjaman_tunai SET jml_cicilan = lama_angsuran, sisa_cicilan = 0 WHERE id = $1', [p.id]);
     const jurnal = await balikJurnal(db, i.noBukti, noBukti, i.tanggal, `${ket} a/n: ${p.nama}/${p.nik}`, i.opr, 'pinjaman_tunai', p.id);
@@ -203,8 +203,8 @@ async function batalAngsuranKpr(db: Db, i: BatalInput): Promise<BatalHasil> {
     const noBukti = nomor('BTLKA', i.tanggal, urut);
     const ket = `Batal ${i.noBukti}: ${alasan}`.slice(0, 100);
     await db.query(
-        `INSERT INTO kpr_rincian (no_bukti, urut, no_pinjaman, deskripsi, debit_pokok, saldo_pokok, angsuran_ke, tanggal_angsuran, kas_perkiraan_id, kpr_id)
-         VALUES ($1,$2,$3,$4,$5,$6,0,$7,$8,$9)`,
+        `INSERT INTO kpr_rincian (no_bukti, urut, no_pinjaman, deskripsi, debit_pokok, saldo_pokok, angsuran_ke, tanggal_angsuran, kas_perkiraan_id, kpr_id, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,$6,0,$7,$8,$9,'sistem_batal')`,
         [noBukti, urut, b.nomor_kpr, ket, fromUnits(-toUnits(b.debit_pokok)), fromUnits(toUnits(sisa) + toUnits(b.debit_pokok)), i.tanggal, b.kas_perkiraan_id, b.kpr_id]);
     await db.query("UPDATE kpr_rincian SET angsuran_ke = 0, deskripsi = $2 WHERE id = $1", [b.id, `DIBATALKAN: ${b.deskripsi}`.slice(0, 100)]);
     await db.query(
@@ -233,8 +233,8 @@ async function batalPencairanKpr(db: Db, i: BatalInput): Promise<BatalHasil> {
     const urut = Number((await db.query("SELECT nextval('seq_kpr_rincian_urut') v")).rows[0].v);
     const noBukti = nomor('BTLKC', i.tanggal, urut);
     await db.query(
-        `INSERT INTO kpr_rincian (no_bukti, urut, no_pinjaman, deskripsi, kredit_pokok, saldo_pokok, angsuran_ke, tanggal_angsuran, kpr_id)
-         VALUES ($1,$2,$3,$4,$5,0,0,$6,$7)`,
+        `INSERT INTO kpr_rincian (no_bukti, urut, no_pinjaman, deskripsi, kredit_pokok, saldo_pokok, angsuran_ke, tanggal_angsuran, kpr_id, sumber_proses)
+         VALUES ($1,$2,$3,$4,$5,0,0,$6,$7,'sistem_batal')`,
         [noBukti, urut, i.noBukti, `Batal ${i.noBukti}: ${alasan}`.slice(0, 100), fromUnits(-toUnits(sisa)), i.tanggal, k.id]);
     await catat(db, 'kpr_pencairan', k.id, i, alasan, noBukti,
         { tgl_pinjaman: k.tgl_pinjaman, kode_agt: k.kode_agt, kode_kredit: k.kode_kredit, rp_pinjaman_pokok: k.rp_pinjaman_pokok, lama_angsuran: k.lama_angsuran },
@@ -292,6 +292,7 @@ export async function batalPinjaman(db: Db, i: BatalInput): Promise<{ angsuran: 
 export interface RancanganJurnal {
     jenis: JenisKoreksi; noBukti: string; tanggal: string; deskripsi: string; sumberTipe: string; sumberId: string; noBuktiTransaksi?: string
     baris: { kodePerkiraan: string; namaPerkiraan: string | null; debit: string; kredit: string }[]
+    peringatan: string[]
 }
 
 const akunKas = async (db: Pick<Db, 'query'>, id: string | null, no: string) => {
@@ -300,12 +301,66 @@ const akunKas = async (db: Pick<Db, 'query'>, id: string | null, no: string) => 
     return kode;
 };
 
+/** Tolak pencairan tanpa rincian bila ada pinjaman kembar berjurnal/berincian; beri peringatan bila tanpa rincian saja. */
+async function cekPencairanSusulan(db: Pick<Db, 'query'>, p: { id: string; no_pinjaman: string; anggota_id: string; tgl: string; rp_pinjaman_pokok: string }, peringatan: string[]) {
+    const r = Number((await db.query<{ n: string }>('SELECT COUNT(*) n FROM pinjaman_tunai_rincian WHERE pinjaman_tunai_id = $1', [p.id])).rows[0].n);
+    if (r > 0) return;
+    const dup = (await db.query<{ no_pinjaman: string }>(
+        `SELECT p2.no_pinjaman FROM pinjaman_tunai p2
+          WHERE p2.id <> $1 AND p2.anggota_id = $2 AND p2.tgl_pinjaman = $3 AND p2.rp_pinjaman_pokok = $4
+            AND (EXISTS (SELECT 1 FROM pinjaman_tunai_rincian x WHERE x.pinjaman_tunai_id = p2.id)
+                 OR EXISTS (SELECT 1 FROM jurnal_umum j WHERE j.nomor_bukti = p2.no_pinjaman))
+          ORDER BY p2.id LIMIT 1`, [p.id, p.anggota_id, p.tgl, p.rp_pinjaman_pokok])).rows[0];
+    if (dup) throw new Error(`Pinjaman ${p.no_pinjaman} tidak punya baris pencairan dan ada pinjaman identik (${dup.no_pinjaman}); diduga duplikat gagal input`);
+    peringatan.push(`Pinjaman ${p.no_pinjaman} tidak memiliki baris pencairan di buku pinjaman; pastikan dana benar-benar dicairkan.`);
+}
+
+/** Cari jurnal manual JU/ atau BB/ berdekatan tanggal yang mungkin sudah mencatat transaksi ini. */
+async function peringatanJurnalManual(db: Pick<Db, 'query'>, tanggal: string, nama: string, nik: string, nilai: string, peringatan: string[]) {
+    const namaKunci = nama.trim();
+    const nikKunci = nik.trim();
+    const kand = (await db.query<{ nomor_bukti: string; tgl: string; deskripsi: string; nilai: string }>(
+        `SELECT nomor_bukti, MIN(tanggal_jurnalumum)::text AS tgl, COALESCE(MAX(NULLIF(keterangan_bukti, '')), MIN(deskripsi)) AS deskripsi,
+                SUM(debit_jurnalumum)::text AS nilai
+           FROM jurnal_umum
+          WHERE (nomor_bukti LIKE 'JU/%' OR nomor_bukti LIKE 'BB/%')
+            AND tanggal_jurnalumum BETWEEN ($1::date - 3) AND ($1::date + 3)
+          GROUP BY nomor_bukti
+         HAVING (
+             ($2 <> '' AND MAX(deskripsi) ILIKE '%' || $2 || '%')
+             OR ($3 <> '' AND MAX(deskripsi) ILIKE '%' || $3 || '%')
+             OR (MIN(tanggal_jurnalumum) = $1::date AND $4::numeric >= 1000 AND ABS(SUM(debit_jurnalumum) - $4::numeric) <= 1)
+         )
+          ORDER BY MIN(tanggal_jurnalumum), nomor_bukti LIMIT 3`, [tanggal, namaKunci, nikKunci, nilai])).rows;
+    for (const k of kand) {
+        peringatan.push(`Ditemukan jurnal manual ${k.nomor_bukti} (${k.tgl}, Rp ${Number(k.nilai).toLocaleString('id-ID')}): "${k.deskripsi}". Pastikan transaksi belum pernah dijurnal manual.`);
+    }
+}
+
+/** Cek apakah pembatalan satu bukti jatuh di bulan berbeda dalam tahun berjalan yang masih terbuka (risiko menggeser mutasi bulanan). */
+export async function cekBatalLintasBulan(db: Pick<Db, 'query'>, noBukti: string, tanggalPembalik: string): Promise<{ tanggalAsal: string } | null> {
+    const j = (await db.query<{ tgl: string }>(
+        `SELECT MIN(tanggal_jurnalumum)::text tgl FROM jurnal_umum WHERE nomor_bukti = $1
+         UNION ALL SELECT tgl_transaksi::text FROM simpanan WHERE no_bukti = $1
+         UNION ALL SELECT tanggal_angsuran::text FROM pinjaman_tunai_rincian WHERE no_bukti = $1 AND no_bukti <> no_pinjaman
+         UNION ALL SELECT tgl_pinjaman::text FROM pinjaman_tunai WHERE no_pinjaman = $1
+         UNION ALL SELECT tanggal_angsuran::text FROM kpr_rincian WHERE no_bukti = $1
+         LIMIT 1`, [noBukti])).rows[0];
+    if (!j?.tgl) return null;
+    if (j.tgl.slice(0, 4) === tanggalPembalik.slice(0, 4) && j.tgl.slice(0, 7) !== tanggalPembalik.slice(0, 7)) {
+        return { tanggalAsal: j.tgl };
+    }
+    return null;
+}
+
 /** Baris jurnal yang seharusnya ada untuk bukti tanpa jurnal, dari data transaksinya, dengan rumus yang sama dengan posting aslinya. Tidak menulis apa pun. */
 export async function rancangJurnalSusulan(db: Pick<Db, 'query'>, no: string): Promise<RancanganJurnal> {
     const jenis = await sumberBukti(db, no);
     if ((await db.query('SELECT 1 FROM jurnal_umum WHERE nomor_bukti = $1 LIMIT 1', [no])).rowCount) throw new Error(`Bukti ${no} sudah punya jurnal`);
     if ((await db.query("SELECT 1 FROM transaksi_koreksi WHERE aksi = 'batal' AND $1 IN (no_bukti, no_bukti_pembalik) LIMIT 1", [no])).rowCount) throw new Error(`Bukti ${no} sudah dibatalkan, jadi tidak perlu jurnal`);
-    let r: Omit<RancanganJurnal, 'baris' | 'jenis' | 'noBukti'>, lines: JournalLine[];
+    let r: Omit<RancanganJurnal, 'baris' | 'jenis' | 'noBukti' | 'peringatan'>, lines: JournalLine[];
+    let anggotaCek: { nama: string; nik: string; nilai: string } | null = null;
+    const peringatan: string[] = [];
     if (jenis === 'simpanan') {
         const s = (await db.query(`SELECT s.id, s.tgl_transaksi::text tanggal, s.rp_setoran, s.rp_pengambilan, s.kas_perkiraan_id, a.nama, a.nik, j.nama_simpanan, p.kode_perkiraan akun
             FROM simpanan s JOIN anggota a ON a.id = s.anggota_id JOIN jenis_simpanan j ON j.id = s.jenis_simpanan_id JOIN perkiraan p ON p.id = j.coa_id WHERE s.no_bukti = $1`, [no])).rows[0];
@@ -314,6 +369,7 @@ export async function rancangJurnalSusulan(db: Pick<Db, 'query'>, no: string): P
         r = { tanggal: s.tanggal, deskripsi: `${setor > 0n ? 'Setoran' : 'Pengambilan'} ${s.nama_simpanan} a/n: ${s.nama}/${s.nik}`, sumberTipe: 'simpanan', sumberId: s.id };
         lines = setor > 0n ? [{ kodePerkiraan: kas, debit: fromUnits(setor) }, { kodePerkiraan: s.akun, kredit: fromUnits(setor) }]
             : [{ kodePerkiraan: s.akun, debit: fromUnits(ambil) }, { kodePerkiraan: kas, kredit: fromUnits(ambil) }];
+        anggotaCek = { nama: s.nama, nik: s.nik, nilai: fromUnits(setor > 0n ? setor : ambil) };
     } else if (jenis === 'angsuran') {
         const b = (await db.query(`SELECT x.id, x.tanggal_angsuran::text tanggal, x.debit_pokok, x.debit_bunga, x.rp_adm, x.rp_provisi,
                 COALESCE(x.kas_perkiraan_id, p.kas_perkiraan_id, (SELECT y.kas_perkiraan_id FROM pinjaman_tunai_rincian y WHERE y.pinjaman_tunai_id = p.id AND y.kas_perkiraan_id IS NOT NULL ORDER BY y.angsuran_ke DESC LIMIT 1)) AS kas_perkiraan_id,
@@ -327,27 +383,33 @@ export async function rancangJurnalSusulan(db: Pick<Db, 'query'>, no: string): P
         r = { tanggal: x.tanggal, deskripsi: `Setoran ${x.nama_kredit} a/n: ${x.nama}/${x.nik}`, sumberTipe: 'pinjaman_tunai_rincian', sumberId: x.pinjaman_id, noBuktiTransaksi: x.nomor };
         lines = barisJurnalAngsuran({ pokok: toUnits(x.debit_pokok), jasa: toUnits(x.debit_bunga), adm: toUnits(x.rp_adm), provisi: toUnits(x.rp_provisi) },
             { kas: await akunKas(db, x.kas_perkiraan_id, no), kredit: x.akun_kredit, jasa: x.akun_jasa, adm: x.akun_adm, provisi: x.akun_provisi });
+        const total = round2(toUnits(x.debit_pokok)) + round2(toUnits(x.debit_bunga)) + round2(toUnits(x.rp_adm)) + round2(toUnits(x.rp_provisi));
+        anggotaCek = { nama: x.nama, nik: x.nik, nilai: fromUnits(total) };
     } else if (jenis === 'pencairan') {
-        const p = (await db.query(`SELECT p.id, p.tgl_pinjaman::text tanggal, p.rp_pinjaman_pokok, p.kas_perkiraan_id, a.nama, a.nik, jk.nama_kredit, k.kode_perkiraan akun_kredit
+        const p = (await db.query(`SELECT p.id, p.no_pinjaman, p.anggota_id, p.tgl_pinjaman::text tanggal, p.rp_pinjaman_pokok, p.kas_perkiraan_id, a.nama, a.nik, jk.nama_kredit, k.kode_perkiraan akun_kredit
             FROM pinjaman_tunai p JOIN anggota a ON a.id = p.anggota_id JOIN jenis_kredit jk ON jk.id = p.jenis_kredit_id JOIN perkiraan k ON k.id = jk.coa_kredit_id WHERE p.no_pinjaman = $1`, [no])).rows[0];
         if (!p) throw new Error(`Jenis kredit pinjaman ${no} tidak dikenali`);
+        await cekPencairanSusulan(db, { id: p.id, no_pinjaman: p.no_pinjaman, anggota_id: p.anggota_id, tgl: p.tanggal, rp_pinjaman_pokok: p.rp_pinjaman_pokok }, peringatan);
         const pokok = fromUnits(round2(toUnits(p.rp_pinjaman_pokok)));
         r = { tanggal: p.tanggal, deskripsi: `Pencairan ${p.nama_kredit} a/n: ${p.nama}/${p.nik}`, sumberTipe: 'pinjaman_tunai', sumberId: p.id };
         lines = [{ kodePerkiraan: p.akun_kredit, debit: pokok }, { kodePerkiraan: await akunKas(db, p.kas_perkiraan_id, no), kredit: pokok }];
+        anggotaCek = { nama: p.nama, nik: p.nik, nilai: pokok };
     } else if (jenis === 'kpr_angsuran') {
         const b = (await db.query(`SELECT x.id, x.tanggal_angsuran::text tanggal, x.debit_pokok,
                 COALESCE(x.kas_perkiraan_id, (SELECT y.kas_perkiraan_id FROM kpr_rincian y WHERE y.kpr_id = k.id AND y.kas_perkiraan_id IS NOT NULL ORDER BY y.angsuran_ke DESC LIMIT 1)) AS kas_perkiraan_id,
-                x.angsuran_ke, k.no_pinjaman nomor, k.id kpr_id, a.nama, jk.nama_kredit, p.kode_perkiraan akun_titipan
+                x.angsuran_ke, k.no_pinjaman nomor, k.id kpr_id, a.nama, a.nik, jk.nama_kredit, p.kode_perkiraan akun_titipan
             FROM kpr_rincian x JOIN kpr k ON k.id = x.kpr_id JOIN anggota a ON a.id = k.anggota_id JOIN jenis_kredit jk ON jk.id = k.jenis_kredit_id JOIN perkiraan p ON p.id = jk.coa_kredit_id WHERE x.no_bukti = $1`, [no])).rows;
         if (b.length !== 1 || b[0].angsuran_ke <= 0) throw new Error(`Bukti ${no} bukan satu baris angsuran`);
         const x = b[0], rp = fromUnits(round2(toUnits(x.debit_pokok)));
         r = { tanggal: x.tanggal, deskripsi: `Setoran ${x.nama_kredit} a/n: ${x.nama}`, sumberTipe: 'kpr_rincian', sumberId: x.kpr_id, noBuktiTransaksi: x.nomor };
         lines = [{ kodePerkiraan: await akunKas(db, x.kas_perkiraan_id, no), debit: rp }, { kodePerkiraan: x.akun_titipan, kredit: rp }];
+        anggotaCek = { nama: x.nama, nik: x.nik, nilai: rp };
     } else throw new Error('Pencairan KPR memang tidak berjurnal');
 
+    if (anggotaCek) await peringatanJurnalManual(db, r.tanggal, anggotaCek.nama, anggotaCek.nik, anggotaCek.nilai, peringatan);
     const pakai = lines.filter((l) => toUnits(l.debit ?? 0) !== 0n || toUnits(l.kredit ?? 0) !== 0n);
     const nama = (await db.query<{ kode_perkiraan: string; nama_perkiraan: string }>('SELECT kode_perkiraan, nama_perkiraan FROM perkiraan WHERE kode_perkiraan = ANY($1)', [pakai.map((l) => l.kodePerkiraan)])).rows;
-    return { ...r, jenis, noBukti: no, baris: pakai.map((l) => ({ kodePerkiraan: l.kodePerkiraan, namaPerkiraan: nama.find((n) => n.kode_perkiraan === l.kodePerkiraan)?.nama_perkiraan ?? null,
+    return { ...r, jenis, noBukti: no, peringatan, baris: pakai.map((l) => ({ kodePerkiraan: l.kodePerkiraan, namaPerkiraan: nama.find((n) => n.kode_perkiraan === l.kodePerkiraan)?.nama_perkiraan ?? null,
         debit: String(l.debit ?? '0'), kredit: String(l.kredit ?? '0') })) };
 }
 
@@ -356,7 +418,7 @@ export async function buatJurnalSusulan(db: Db, i: Omit<BatalInput, 'tanggal'>):
     const alasan = bersihkanAlasan(i.alasan);
     const r = await rancangJurnalSusulan(db, i.noBukti);
     await postJournal(db, { nomorBukti: r.noBukti, tanggal: r.tanggal, deskripsi: r.deskripsi.slice(0, 200), opr: i.opr, sumberTipe: r.sumberTipe, sumberId: r.sumberId,
-        noBuktiTransaksi: r.noBuktiTransaksi, lines: r.baris.map((b) => ({ kodePerkiraan: b.kodePerkiraan, debit: b.debit, kredit: b.kredit })) });
+        noBuktiTransaksi: r.noBuktiTransaksi, sumberProses: 'sistem_batal', lines: r.baris.map((b) => ({ kodePerkiraan: b.kodePerkiraan, debit: b.debit, kredit: b.kredit })) });
     if (r.jenis === 'angsuran') {
         await db.query(`UPDATE pinjaman_tunai_rincian SET kas_perkiraan_id = (SELECT id FROM perkiraan WHERE kode_perkiraan = $2 LIMIT 1) WHERE no_bukti = $1 AND kas_perkiraan_id IS NULL`, [r.noBukti, r.baris[0]?.kodePerkiraan]);
     }
