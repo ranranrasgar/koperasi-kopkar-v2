@@ -1,0 +1,39 @@
+# Layanan khusus lingkungan Training / Uji Terpisah (memakai database kopkar_uji).
+# Produksi (admin, anggota, mobile -> kopkar_mjs_2000) tidak tersentuh sama sekali.
+#
+# Jalankan:
+#   docker compose -f docker-compose.yml -f docker-compose.training.yml up -d admin-training anggota-training
+#
+# Hentikan setelah selesai training untuk menghemat RAM:
+#   docker compose -f docker-compose.yml -f docker-compose.training.yml stop admin-training anggota-training
+
+services:
+  admin-training:
+    image: ${KOPKAR_IMAGE:-ghcr.io/ranranrasgar/koperasi-kopkar-v2:latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    working_dir: /app/frontend
+    command: ["node", "/app/node_modules/next/dist/bin/next", "start", "--port", "3100", "--hostname", "0.0.0.0"]
+    env_file: [frontend/.env.local]
+    environment:
+      PG_URL: postgres://kopkar:${DB_PASSWORD}@db:5432/kopkar_uji
+      KOPKAR_UJI_ROLLBACK: "0"
+    ports:
+      - "127.0.0.1:3101:3100"
+
+  anggota-training:
+    image: ${KOPKAR_IMAGE:-ghcr.io/ranranrasgar/koperasi-kopkar-v2:latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    working_dir: /app/anggota
+    command: ["node", "/app/node_modules/next/dist/bin/next", "start", "--port", "3200", "--hostname", "0.0.0.0"]
+    env_file: [anggota/.env.local]
+    environment:
+      PG_URL: postgres://kopkar:${DB_PASSWORD}@db:5432/kopkar_uji
+      KOPKAR_UJI_ROLLBACK: "0"
+    ports:
+      - "127.0.0.1:3201:3200"

@@ -512,3 +512,72 @@ Untuk menjaga VPS tetap stabil dan tidak down karena serangan bot, brute-force, 
 - Service `nginx` dan `php7.0-fpm` dilengkapi drop-in `Restart=on-failure` dan `RestartSec=5s` di systemd. Jika layanan mati tidak normal, server akan menyalakannya kembali secara otomatis dalam 5 detik.
 - Container Docker dilengkapi `restart: unless-stopped`.
 
+## 18. Lingkungan Training / Uji Terpisah (`kopkar_uji`)
+
+Untuk keperluan pelatihan anggota dan pengurus tanpa menyentuh data produksi (`kopkar_mjs_2000`), gunakan database salinan `kopkar_uji` dan container terpisah dari `docker-compose.training.yml` (`admin-training` di port `3101` dan `anggota-training` di port `3201`). Produksi tetap 100% Live.
+
+### 1. Buat atau Reset Database `kopkar_uji`
+
+Jalankan di `/srv/kopkar` kapan saja ingin menyalin ulang data produksi terbaru ke `kopkar_uji` (produksi tidak terhenti):
+
+```bash
+cd /srv/kopkar
+docker compose exec db psql -U kopkar -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'kopkar_uji' AND pid <> pg_backend_pid();"
+docker compose exec db psql -U kopkar -d postgres -c "DROP DATABASE IF EXISTS kopkar_uji;"
+docker compose exec db psql -U kopkar -d postgres -c "CREATE DATABASE kopkar_uji;"
+docker compose exec -T db sh -c 'pg_dump -U kopkar kopkar_mjs_2000 | psql -U kopkar kopkar_uji'
+```
+
+### 2. Nyalakan / Matikan Container Training
+
+```bash
+# Nyalakan container training
+docker compose -f docker-compose.yml -f docker-compose.training.yml up -d admin-training anggota-training
+
+# Hentikan setelah selesai training untuk menghemat RAM
+docker compose -f docker-compose.yml -f docker-compose.training.yml stop admin-training anggota-training
+```
+
+### 3. Subdomain Nginx & SSL untuk Training
+
+Tambahkan A record DNS untuk `training-admin` dan `training` ke IP VPS, lalu buat `/etc/nginx/sites-available/kopkar-training`:
+
+```nginx
+server {
+    listen 80;
+    server_name training-admin.kopkarmjsmattel.com;
+    client_max_body_size 12m;
+    location / {
+        proxy_pass http://127.0.0.1:3101;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 80;
+    server_name training.kopkarmjsmattel.com;
+    client_max_body_size 8m;
+    location / {
+        proxy_pass http://127.0.0.1:3201;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Aktifkan dan pasang SSL:
+
+```bash
+sudo ln -s /etc/nginx/sites-available/kopkar-training /etc/nginx/sites-enabled/kopkar-training
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d training-admin.kopkarmjsmattel.com -d training.kopkarmjsmattel.com
+```
+
+
