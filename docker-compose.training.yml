@@ -20,6 +20,8 @@ services:
     environment:
       PG_URL: postgres://kopkar:${DB_PASSWORD}@db:5432/kopkar_uji
       KOPKAR_UJI_ROLLBACK: "0"
+      TRAINING_CTL_URL: ""
+      TRAINING_CTL_TOKEN: ""
     ports:
       - "127.0.0.1:3101:3100"
 
@@ -35,5 +37,7 @@ services:
     environment:
       PG_URL: postgres://kopkar:${DB_PASSWORD}@db:5432/kopkar_uji
       KOPKAR_UJI_ROLLBACK: "0"
+      TRAINING_CTL_URL: ""
+      TRAINING_CTL_TOKEN: ""
     ports:
       - "127.0.0.1:3201:3200"

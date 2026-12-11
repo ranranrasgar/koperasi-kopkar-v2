@@ -4,6 +4,7 @@ import { catatAksi } from "@/lib/aktivitas"
 import { revalidatePath } from "next/cache"
 import { modeUjiTerkunci, query } from "@/lib/db"
 import { GalatSesi, operatorAktif } from "@/lib/operator"
+import { ubahStatusTraining } from "@/lib/training-ctl"
 import { MENU } from "@/config/akses"
 
 export type HasilMode = { ok: true; pesan: string } | { ok: false; error: string }
@@ -26,5 +27,25 @@ export async function aturModeAction(uji: boolean): Promise<HasilMode> {
         if ((e as { code?: string }).code === "42P01") return { ok: false, error: "Tabel pengaturan belum dipasang; jalankan npm run pengaturan:pasang" }
         if (!(e instanceof GalatSesi)) console.error("atur mode gagal:", e)
         return { ok: false, error: e instanceof Error ? e.message : "Gagal mengubah mode" }
+    }
+}
+
+/** Menyalakan atau mematikan container admin-training (training.kopkarmjsmattel.com). */
+export async function aturTrainingAction(nyalakan: boolean): Promise<HasilMode> {
+    try {
+        const o = await operatorAktif([MENU.modeAplikasi])
+        const r = await ubahStatusTraining(nyalakan)
+        if (!r.ok) return { ok: false, error: r.error }
+        revalidatePath("/dashboard/settings/mode")
+        await catatAksi("Server Training", `Container admin-training ${nyalakan ? "dinyalakan" : "dimatikan"}`, o)
+        return {
+            ok: true,
+            pesan: nyalakan
+                ? "Server training AKTIF. Dapat diakses di https://training.kopkarmjsmattel.com"
+                : "Server training NONAKTIF. RAM VPS kembali lega.",
+        }
+    } catch (e) {
+        if (!(e instanceof GalatSesi)) console.error("atur training gagal:", e)
+        return { ok: false, error: e instanceof Error ? e.message : "Gagal mengubah status server training" }
     }
 }

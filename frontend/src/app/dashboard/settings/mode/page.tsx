@@ -1,13 +1,15 @@
 import Link from "next/link"
 import { FormCard } from "@/components/transaksi/common"
 import { SaklarMode } from "@/components/master/SaklarMode"
+import { SaklarTraining } from "@/components/master/SaklarTraining"
 import { modeAplikasi } from "@/lib/db"
 import { formatTanggal } from "@/lib/format"
 import { wajibIzin } from "@/lib/operator"
+import { statusTraining } from "@/lib/training-ctl"
 
 export default async function ModeAplikasiPage() {
     await wajibIzin("/dashboard/settings/mode") // layout tidak dijalankan ulang pada navigasi antarhalaman
-    const mode = await modeAplikasi()
+    const [mode, training] = await Promise.all([modeAplikasi(), statusTraining()])
     return (
         <div className="max-w-3xl space-y-6">
             <FormCard title="Mode Uji / Live" description="Berlaku langsung untuk semua operator. Hanya grup admin dan superadmin yang bisa mengubahnya.">
@@ -20,6 +22,15 @@ export default async function ModeAplikasiPage() {
                             : <>Belum pernah diubah; aplikasi berjalan dalam mode Live.</>}
                 </p>
             </FormCard>
+
+            {training.tersedia && (
+                <FormCard
+                    title="Server Training (training.kopkarmjsmattel.com)"
+                    description="Nyalakan hanya saat pelatihan memakai database kopkar_uji. Matikan setelah selesai agar RAM VPS kembali lega."
+                >
+                    <SaklarTraining aktif={training.aktif} errorAwal={training.error} />
+                </FormCard>
+            )}
 
             <FormCard title="Perbedaan kedua mode" description="Pilih Uji untuk latihan atau mencoba form, Live untuk transaksi sungguhan.">
                 <div className="overflow-x-auto rounded-lg border">
