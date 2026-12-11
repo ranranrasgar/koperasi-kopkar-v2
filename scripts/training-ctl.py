@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Layanan kontrol minimal di host untuk menyalakan/mematikan container admin-training."""
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import ThreadingMixIn
 import hmac
 import json
 import os
 import subprocess
 import sys
+
+
+class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
+    daemon_threads = True
 
 HOST = os.environ.get("TRAINING_CTL_HOST", "172.19.0.1")
 PORT = int(os.environ.get("TRAINING_CTL_PORT", "9101"))
@@ -15,23 +20,25 @@ CONTAINER = "kopkar-admin-training-1"
 COMPOSE_BASE = ["docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.training.yml"]
 
 
-def status_aktif() -> bool:
+def status_aktif():
     r = subprocess.run(
         ["docker", "inspect", "-f", "{{.State.Running}}", CONTAINER],
         cwd=WORKDIR,
-        capture_output=True,
-        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        universal_newlines=True,
         timeout=10,
     )
     return r.returncode == 0 and r.stdout.strip() == "true"
 
 
-def jalankan_compose(*args: str) -> tuple[bool, str]:
+def jalankan_compose(*args):
     r = subprocess.run(
-        [*COMPOSE_BASE, *args],
+        list(COMPOSE_BASE) + list(args),
         cwd=WORKDIR,
-        capture_output=True,
-        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        universal_newlines=True,
         timeout=120,
     )
     if r.returncode != 0:
@@ -40,10 +47,10 @@ def jalankan_compose(*args: str) -> tuple[bool, str]:
 
 
 class Handler(BaseHTTPRequestHandler):
-    def log_message(self, fmt: str, *args: object) -> None:
-        sys.stderr.write(f"[training-ctl] {fmt % args}\n")
+    def log_message(self, fmt, *args):
+        sys.stderr.write("[training-ctl] %s\n" % (fmt % args))
 
-    def kirim(self, code: int, data: dict) -> None:
+    def kirim(self, code, data):
         body = json.dumps(data).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -51,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def berizin(self) -> bool:
+    def berizin(self):
         if not TOKEN:
             return False
         auth = self.headers.get("Authorization", "")
@@ -59,14 +66,14 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return hmac.compare_digest(auth[7:], TOKEN)
 
-    def do_GET(self) -> None:
+    def do_GET(self):
         if not self.berizin():
             return self.kirim(401, {"ok": False, "error": "Unauthorized"})
         if self.path == "/status":
             return self.kirim(200, {"ok": True, "aktif": status_aktif()})
         self.kirim(404, {"ok": False, "error": "Not found"})
 
-    def do_POST(self) -> None:
+    def do_POST(self):
         if not self.berizin():
             return self.kirim(401, {"ok": False, "error": "Unauthorized"})
         if self.path == "/start":
@@ -86,5 +93,5 @@ if __name__ == "__main__":
     if not TOKEN:
         sys.exit("TRAINING_CTL_TOKEN wajib diisi")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    sys.stderr.write(f"[training-ctl] Listening on {HOST}:{PORT} (dir={WORKDIR})\n")
+    sys.stderr.write("[training-ctl] Listening on %s:%s (dir=%s)\n" % (HOST, PORT, WORKDIR))
     server.serve_forever()
