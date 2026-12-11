@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPool, withTx, type Db } from '../src/db.ts';
-import { batalBukti, batalPinjaman, batalSimpanan, buatJurnalSusulan, cekBatalLintasBulan, rancangJurnalSusulan } from '../src/posting/koreksi.ts';
+import { batalBukti, batalPinjaman, batalSimpanan, buatJurnalSusulan, cekBatalLintasBulan, hapusPasanganBatal, hapusPermanenBukti, hapusPermanenPinjaman, rancangJurnalSusulan } from '../src/posting/koreksi.ts';
 import { bayarAngsuranKpr, cairkanKpr } from '../src/posting/kpr.ts';
 import { bayarAngsuran, cairkanPinjaman } from '../src/posting/pinjaman.ts';
 import { cekBuktiTerbuka, postJournal } from '../src/posting/journal.ts';
@@ -296,5 +296,45 @@ test('pengaman koreksi: jurnal susulan tolak duplikat 0-rincian, peringatkan jur
         assert.equal(sqlSyaratSumberProses('j.sumber_proses', 'manual', p), 'j.sumber_proses = $1');
         assert.equal(sqlSyaratSumberProses('j.sumber_proses', 'sistem', p), "j.sumber_proses LIKE 'sistem_%'");
         assert.equal(sqlSyaratSumberProses('j.sumber_proses', 'tidak_valid', p), null);
+    });
+});
+
+test('hapus permanen (tahun buku terbuka): hapus bersih + arsip ke transaksi_koreksi, tolak tahun tutup buku', async () => {
+    const a = (await pool.query('SELECT kode_agt FROM anggota WHERE rp_grade >= 1000000 ORDER BY id LIMIT 1')).rows[0].kode_agt;
+    await inTx(async (db) => {
+        const kas = (await db.query("SELECT id FROM perkiraan WHERE kode_perkiraan = '1.1.01.41'")).rows[0].id;
+
+        // 1. Tahun tutup buku (<= 2025) ditolak untuk hapus permanen
+        const sLama = (await db.query("SELECT no_bukti FROM simpanan WHERE tgl_transaksi <= '2025-12-31' AND rp_pengambilan > 0 LIMIT 1")).rows[0];
+        if (sLama) {
+            await gagal(db, () => hapusPermanenBukti(db, { noBukti: sLama.no_bukti, tanggal: TANGGAL, alasan: 'Uji tolak tahun tutup buku', opr: 'uji' }), /tutup buku/);
+        }
+
+        // 2. Simpanan tahun berjalan (2026) dihapus permanen + arsip transaksi_koreksi
+        const s = await setorSimpanan(db, { kodeAgt: a, jenisSimpanan: '03', tanggal: '2026-06-15', jumlah: 75000, kasPerkiraanId: kas, opr: 'uji' });
+        await hapusPermanenBukti(db, { noBukti: s.noBukti, tanggal: TANGGAL, alasan: 'Salah input simpanan bulan lalu', opr: 'uji' });
+        assert.equal((await db.query('SELECT 1 FROM simpanan WHERE no_bukti = $1', [s.noBukti])).rowCount, 0);
+        assert.equal((await db.query('SELECT 1 FROM jurnal_umum WHERE nomor_bukti = $1', [s.noBukti])).rowCount, 0);
+        const logS = (await db.query("SELECT aksi, data_lama FROM transaksi_koreksi WHERE no_bukti = $1 AND aksi = 'hapus'", [s.noBukti])).rows[0];
+        assert.ok(logS && Array.isArray(logS.data_lama.jurnal) && logS.data_lama.jurnal.length > 0);
+
+        // 3. Pinjaman tahun berjalan + angsuran dihapus permanen sekaligus
+        const c = await cairkanPinjaman(db, { kodeAgt: a, kodeKredit: 'C01', tglPinjaman: '2026-06-10', pokok: 1000000, lama: 3, kasPerkiraanId: kas, opr: 'uji' });
+        const a1 = await bayarAngsuran(db, { noPinjaman: c.noPinjaman, tanggal: '2026-07-10', kasPerkiraanId: kas, opr: 'uji' });
+        const hp = await hapusPermanenPinjaman(db, { noBukti: c.noPinjaman, tanggal: TANGGAL, alasan: 'Salah input pinjaman 2026', opr: 'uji' });
+        assert.equal(hp.angsuran.length, 1);
+        assert.equal((await db.query('SELECT 1 FROM pinjaman_tunai WHERE no_pinjaman = $1', [c.noPinjaman])).rowCount, 0);
+        assert.equal((await db.query('SELECT 1 FROM pinjaman_tunai_rincian WHERE no_pinjaman = $1', [c.noPinjaman])).rowCount, 0);
+        assert.equal((await db.query('SELECT 1 FROM jurnal_umum WHERE nomor_bukti IN ($1, $2)', [c.noPinjaman, a1.noBukti])).rowCount, 0);
+
+        // 4. Bersihkan pasangan yang SUDAH terlanjur dibatalkan (asal + BTLA) pada tahun buku terbuka
+        const c2 = await cairkanPinjaman(db, { kodeAgt: a, kodeKredit: 'C01', tglPinjaman: '2026-10-05', pokok: 1000000, lama: 3, kasPerkiraanId: kas, opr: 'uji' });
+        const a2 = await bayarAngsuran(db, { noPinjaman: c2.noPinjaman, tanggal: '2026-10-30', kasPerkiraanId: kas, opr: 'uji' });
+        const btlA2 = await batalBukti(db, { noBukti: a2.noBukti, tanggal: '2026-11-08', alasan: 'Uji batal lintas bulan lalu dibersihkan', opr: 'uji' });
+        const korRow = (await db.query("SELECT id FROM transaksi_koreksi WHERE no_bukti = $1 AND aksi = 'batal'", [a2.noBukti])).rows[0];
+        await hapusPasanganBatal(db, Number(korRow.id), 'superadmin', 1);
+        assert.equal((await db.query('SELECT 1 FROM pinjaman_tunai_rincian WHERE no_bukti IN ($1, $2)', [a2.noBukti, btlA2.noBukti])).rowCount, 0);
+        assert.equal((await db.query('SELECT 1 FROM jurnal_umum WHERE nomor_bukti IN ($1, $2)', [a2.noBukti, btlA2.noBukti])).rowCount, 0);
+        assert.equal((await db.query("SELECT aksi FROM transaksi_koreksi WHERE id = $1", [korRow.id])).rows[0].aksi, 'hapus');
     });
 });

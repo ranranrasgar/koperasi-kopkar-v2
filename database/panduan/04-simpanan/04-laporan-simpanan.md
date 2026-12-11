@@ -7,6 +7,10 @@ menu: /dashboard/savings
 
 **Simpanan → Rekap Simpanan** menampilkan setoran, pengambilan, dan saldo per jenis simpanan untuk setiap anggota aktif sampai tanggal yang dipilih (**S/d Tanggal**). Bisa disaring per status staff dan dicari dengan KPK atau nama.
 
+## History Transaksi Simpanan
+
+**Simpanan → History Transaksi** menampilkan riwayat lengkap transaksi simpanan (**Setoran**, **Pencairan / Pengambilan**, serta **Batal / Pembalik**) untuk mencari bukti transaksi setiap anggota secara cepat tanpa membuka saldo berjalan. Kolom **Asal** memakai penanda ringkas **`M`** = Manual dan **`S`** = Sistem (Potongan Gaji, SHU, Online, Pembatalan), dan dilengkapi filter Jenis Transaksi serta Asal (`M` / `S`).
+
 ## Buku Simpanan
 
 **Simpanan → Buku Simpanan** berisi semua transaksi setoran dan pengambilan. Saring dengan **Jenis**, **Asal Posting**, **Dari Tanggal**, dan **Sampai Tanggal**, atau cari nomor bukti, kode anggota, KPK, atau nama. Kolom **Asal** menandai apakah transaksi diinput manual atau oleh sistem.
@@ -26,6 +30,7 @@ Transaksi yang sudah diposting tidak bisa diubah atau dihapus. Bila salah, opera
 - Ditolak bila saldo tersisa tidak cukup untuk membatalkan setoran, untuk bukti SHU, dan untuk bukti dari Potongan Gaji yang diposting di web.
 - Di aplikasi anggota, pembalik tampil sebagai mutasi biasa.
 - Semua pembatalan tercatat di **Sistem → Audit Data**, bagian Riwayat koreksi.
+- Khusus **Superadmin** untuk transaksi **tahun buku berjalan** (belum tutup buku) dan bukan dari Potongan Gaji, tersedia opsi **Hapus Permanen** agar mutasi bulan asal (termasuk akun Bank) langsung bersih tanpa pembalik lintas bulan; arsip data & jurnalnya tetap tersimpan di **Audit Data**.
 
 Klik **Kode Agt** atau **Nama** di tabel untuk membuka Kartu Simpanan anggota itu (bila Anda punya izin Kartu Simpanan).
 

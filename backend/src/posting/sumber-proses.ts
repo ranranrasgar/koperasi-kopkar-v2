@@ -14,12 +14,12 @@ export const SUMBER_PROSES = [
 export type SumberProses = (typeof SUMBER_PROSES)[number];
 
 export const BADGE_SUMBER_PROSES: Record<string, { label: string; color: 'blue' | 'green' | 'indigo' | 'orange' | 'gray' }> = {
-    manual: { label: 'Manual', color: 'blue' },
-    sistem_potongan: { label: 'Sistem · Potongan', color: 'green' },
-    sistem_shu: { label: 'Sistem · SHU/Tutup', color: 'indigo' },
-    sistem_batal: { label: 'Sistem · Batal/Audit', color: 'orange' },
-    sistem_online: { label: 'Sistem · Online/Kantin', color: 'green' },
-    desktop: { label: 'Data Lama', color: 'gray' },
+    manual: { label: 'M', color: 'blue' },
+    sistem_potongan: { label: 'S', color: 'green' },
+    sistem_shu: { label: 'S', color: 'indigo' },
+    sistem_batal: { label: 'S', color: 'orange' },
+    sistem_online: { label: 'S', color: 'green' },
+    desktop: { label: 'M', color: 'gray' },
 };
 
 export const FILTER_SUMBER_PROSES: { label: string; value: string }[] = [

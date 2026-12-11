@@ -31,3 +31,7 @@ Klik **No. Pinjaman** untuk membuka detail pinjaman atau KPR. Ikon printer mence
 Izinnya baris **Buku Pinjaman** di Kelola Hak Akses. Baris yang tampil mengikuti grup pinjaman yang ditangani operator: operator yang hanya menangani KPR hanya melihat bukti KPR.
 
 Pinjaman yang ditutup tanpa jurnal dan pencairan tidak tampil di sini, karena keduanya bukan pembayaran.
+
+## History Transaksi Pinjaman
+
+Untuk melihat **semua transaksi** dalam satu daftar (termasuk **Pencairan**, **Angsuran / Pelunasan**, dan **Pembatalan / Pembalik**) tanpa harus masuk ke Daftar Pinjaman terlebih dahulu, buka **Pinjaman → History Transaksi**. Tersedia pencarian nama/KPK/nomor bukti/nomor pinjaman, filter Jenis Transaksi, cetak bukti pencairan/kwitansi angsuran langsung di baris tabel, serta kolom **Asal** ringkas (**`M`** = Manual, **`S`** = Sistem).

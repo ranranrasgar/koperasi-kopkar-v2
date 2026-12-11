@@ -7,9 +7,9 @@ export interface BarisAudit { tanggal: string; bukti: string; anggota: string | 
 
 // Ringkasan menjalankan 12 pemeriksaan atas seluruh transaksi periode, terlalu berat diulang tiap halaman dibuka di VPS 2 GB. Hasilnya disimpan
 // sebentar di memori proses; globalThis karena server action dan halaman bisa memakai salinan modul yang berbeda.
-const LAMA_SIMPAN_MS = 5 * 60_000
+const LAMA_SIMPAN_MS = 10 * 60_000
 const MAKS_KUNCI = 20
-const BARENGAN = 3
+const BARENGAN = 6
 type Tersimpan = { pada: number; nilai: Promise<unknown> }
 const g = globalThis as unknown as { kopkarCacheAudit?: Map<string, Tersimpan> }
 const cache = (g.kopkarCacheAudit ??= new Map<string, Tersimpan>())
@@ -47,23 +47,33 @@ export const barisAudit = (id: string, dari: string, sampai: string, batas: numb
 }
 
 /** Saldo buku pembantu dibandingkan saldo akunnya di Buku Besar, posisi `hari`. Saldo akun dibalik untuk akun bersaldo normal kredit. */
-export async function saldoBukuVsBesar(hari: string) {
-    const [buku, akun] = await Promise.all([
-        query<{ modul: string; kode_perkiraan: string; nama_perkiraan: string; saldo: number }>(SQL_SALDO_BUKU),
-        saldoPerAkun(hari, hari),
-    ])
-    const besar = new Map(akun.map((a) => [a.kode_perkiraan, a.d_k === "D" ? a.akhir : -a.akhir]))
-    return buku.map((b) => {
-        const saldoBesar = besar.get(b.kode_perkiraan) ?? 0
-        return { ...b, saldoBesar, selisih: b.saldo - saldoBesar }
-    })
+export async function saldoBukuVsBesar(hari: string, segar = false) {
+    return (await simpanSebentar(`saldo|${hari}`, segar, async () => {
+        const [buku, akun] = await Promise.all([
+            query<{ modul: string; kode_perkiraan: string; nama_perkiraan: string; saldo: number }>(SQL_SALDO_BUKU),
+            saldoPerAkun(hari, hari),
+        ])
+        const besar = new Map(akun.map((a) => [a.kode_perkiraan, a.d_k === "D" ? a.akhir : -a.akhir]))
+        return buku.map((b) => {
+            const saldoBesar = besar.get(b.kode_perkiraan) ?? 0
+            return { ...b, saldoBesar, selisih: b.saldo - saldoBesar }
+        })
+    })).nilai
 }
 
-export interface BarisKoreksi { waktu: string; jenis: string; no_bukti: string; no_bukti_pembalik: string | null; aksi: string; alasan: string; opr: string }
+export interface BarisKoreksi { id: number; waktu: string; jenis: string; no_bukti: string; no_bukti_pembalik: string | null; aksi: string; alasan: string; opr: string; boleh_hapus: boolean }
 
 export const riwayatKoreksi = (batas: number) => query<BarisKoreksi>(
-    `SELECT TO_CHAR(waktu AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI') AS waktu, jenis, no_bukti, no_bukti_pembalik, aksi, alasan, opr
-       FROM transaksi_koreksi ORDER BY waktu DESC LIMIT ${batas}`)
+    `WITH tutup AS (
+        SELECT GREATEST(
+            COALESCE((SELECT MAX(tahun)::int FROM shu_tahun), 0),
+            COALESCE((SELECT MAX(EXTRACT(YEAR FROM tgl_tutup_buku))::int FROM temp_shu_backup WHERE tgl_tutup_buku IS NOT NULL), 0)
+        ) AS y
+     )
+     SELECT k.id, TO_CHAR(k.waktu AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI') AS waktu,
+            k.jenis, k.no_bukti, k.no_bukti_pembalik, k.aksi, k.alasan, k.opr,
+            (k.aksi = 'batal' AND COALESCE(NULLIF(LEFT(COALESCE(k.data_lama->>'tgl_transaksi', k.data_lama->>'tanggal', k.data_lama->>'tgl_pinjaman', ''), 4), '')::int, 0) > (SELECT y FROM tutup)) AS boleh_hapus
+       FROM transaksi_koreksi k ORDER BY k.waktu DESC LIMIT ${batas}`)
 
 export async function ringkasJurnalBermasalah(sampai: string, segar = false) {
     return (await simpanSebentar(`jurnal|${sampai}`, segar, async () => {

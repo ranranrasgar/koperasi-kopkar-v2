@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { HalamanLaporan } from "@/components/laporan/HalamanLaporan"
-import { BatalLewatNomor } from "@/components/transaksi/BatalBukti"
+import { BatalLewatNomor, TombolBersihkanSemuaBatal, TombolHapusPasanganBatal } from "@/components/transaksi/BatalBukti"
 import { TombolJurnalSusulan } from "@/components/transaksi/JurnalSusulan"
 import { FormPeriode, KopLaporan } from "@/components/laporan/Periode"
 import { AKSES_HALAMAN, bolehAksi, MENU, punyaIzin } from "@/config/akses"
@@ -32,7 +32,7 @@ export default async function AuditDataPage(props: PageProps<"/dashboard/setting
     const tampilSaldo = !cek && sp(s, "saldo") === "1"
     const segar = sp(s, "segar") === "1"
     const [hasilRingkas, saldo, jurnal, koreksi, baris] = await Promise.all([
-        cek ? null : ringkasanAudit(dari, sampai, segar), tampilSaldo ? saldoBukuVsBesar(hari) : [], cek ? null : ringkasJurnalBermasalah(sampai, segar), cek ? [] : riwayatKoreksi(100),
+        cek ? null : ringkasanAudit(dari, sampai, segar), tampilSaldo ? saldoBukuVsBesar(hari, segar) : [], cek ? null : ringkasJurnalBermasalah(sampai, segar), cek ? [] : riwayatKoreksi(100),
         cek ? barisAudit(cek.id, dari, sampai, BATAS_EKSPOR) : Promise.resolve([] as BarisAudit[]),
     ])
     const ringkas = hasilRingkas?.nilai ?? []
@@ -169,17 +169,20 @@ export default async function AuditDataPage(props: PageProps<"/dashboard/setting
                         {bolehAksi(o.izin, o.aksiTolak, [MENU.batalTransaksi], "hapus") && <BatalLewatNomor />}
 
                         <section>
-                            <h2 className="mb-2 font-semibold">Riwayat koreksi</h2>
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <h2 className="font-semibold">Riwayat koreksi</h2>
+                                {o.superadmin && <TombolBersihkanSemuaBatal jumlah={koreksi.filter((k) => k.boleh_hapus).length} />}
+                            </div>
                             {koreksi.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada koreksi.</p> : (
                                 <div className="overflow-x-auto rounded-md border">
                                     <table className="w-full text-sm">
                                         <thead className="bg-muted text-xs text-muted-foreground">
                                             <tr><th className="px-3 py-2 text-left">Waktu</th><th className="px-3 py-2 text-left">Jenis</th><th className="px-3 py-2 text-left">Bukti</th><th className="px-3 py-2 text-left">Aksi</th><th className="px-3 py-2 text-left">Pembalik</th>
-                                                <th className="px-3 py-2 text-left">Alasan</th><th className="px-3 py-2 text-left">Operator</th></tr>
+                                                <th className="px-3 py-2 text-left">Alasan</th><th className="px-3 py-2 text-left">Operator</th>{o.superadmin && <th className="px-3 py-2 text-right">Aksi</th>}</tr>
                                         </thead>
                                         <tbody>
                                             {koreksi.map((k) => (
-                                                <tr key={`${k.jenis}-${k.no_bukti}-${k.aksi}`} className="border-t">
+                                                <tr key={`${k.id}-${k.jenis}-${k.no_bukti}-${k.aksi}`} className="border-t">
                                                     <td className="px-3 py-1.5 whitespace-nowrap">{k.waktu}</td>
                                                     <td className="px-3 py-1.5 whitespace-nowrap">{JENIS_KOREKSI[k.jenis] ?? k.jenis}</td>
                                                     <td className="px-3 py-1.5 font-mono text-xs">{k.no_bukti}</td>
@@ -187,6 +190,11 @@ export default async function AuditDataPage(props: PageProps<"/dashboard/setting
                                                     <td className="px-3 py-1.5 font-mono text-xs">{k.no_bukti_pembalik ?? "-"}</td>
                                                     <td className="px-3 py-1.5">{k.alasan}</td>
                                                     <td className="px-3 py-1.5">{k.opr}</td>
+                                                    {o.superadmin && (
+                                                        <td className="px-3 py-1.5 text-right whitespace-nowrap">
+                                                            {k.boleh_hapus && <TombolHapusPasanganBatal id={k.id} noBukti={k.no_bukti} pembalik={k.no_bukti_pembalik} />}
+                                                        </td>
+                                                    )}
                                                 </tr>
                                             ))}
                                         </tbody>

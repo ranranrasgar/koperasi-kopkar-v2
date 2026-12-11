@@ -46,6 +46,74 @@ export async function bukuSimpanan(s: SearchParams) {
     return paged({ base, values, searchParams: s, sortable, defaultSort: "tgl_transaksi DESC, urut DESC, id DESC", kolomHalaman: saldo })
 }
 
+/** History transaksi simpanan (setoran, pencairan/pengambilan, pembatalan) dengan penanda ringkas M = Manual, S = Sistem. */
+export async function historySimpanan(s: SearchParams) {
+    const { values, p } = params()
+    const where: string[] = []
+    const cari = sp(s, "search")
+    if (cari) {
+        const kw = p(`%${cari}%`)
+        where.push(`(s.anggota_id = ANY (ARRAY(SELECT b.id FROM anggota b WHERE b.kode_agt ILIKE ${kw} OR b.nik ILIKE ${kw} OR b.nama ILIKE ${kw})) OR s.no_bukti ILIKE ${kw})`)
+    }
+    if (sp(s, "jenis")) where.push(`s.jenis_simpanan = ${p(sp(s, "jenis"))}`)
+    const asal = sp(s, "asal")
+    if (asal === "M") where.push(`s.sumber_proses NOT LIKE 'sistem_%'`)
+    else if (asal === "S") where.push(`s.sumber_proses LIKE 'sistem_%'`)
+    if (isTanggal(sp(s, "dari"))) where.push(`s.tgl_transaksi >= ${p(sp(s, "dari"))}`)
+    if (isTanggal(sp(s, "sampai"))) where.push(`s.tgl_transaksi <= ${p(sp(s, "sampai"))}`)
+
+    const jTrx = sp(s, "jenis_trx")
+    const filterJenis = jTrx ? `WHERE h.jenis_trx = ${p(jTrx)}` : ""
+
+    const base = `
+        SELECT * FROM (
+            SELECT s.id, s.urut, s.anggota_id, s.no_bukti, s.tgl_transaksi, s.kode_agt, a.nik, a.nama, j.nama_simpanan,
+                   s.rp_setoran, s.rp_pengambilan, s.deskripsi, s.opr,
+                   CASE WHEN s.sumber_proses LIKE 'sistem_%' THEN 'S' ELSE 'M' END AS asal_ms,
+                   CASE WHEN s.no_bukti LIKE 'BTL%' OR EXISTS (
+                            SELECT 1 FROM transaksi_koreksi k
+                             WHERE k.jenis = 'simpanan' AND k.aksi = 'batal' AND s.no_bukti IN (k.no_bukti, k.no_bukti_pembalik)
+                        ) THEN 'batal'
+                        WHEN s.rp_pengambilan > 0 THEN 'pengambilan'
+                        ELSE 'setoran' END AS jenis_trx
+              FROM simpanan s
+              JOIN anggota a ON a.id = s.anggota_id
+              LEFT JOIN jenis_simpanan j ON j.id = s.jenis_simpanan_id
+             ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+        ) h ${filterJenis}`
+
+    const sortable = { tgl_transaksi: "tgl_transaksi {d}, urut {d}, id {d}" }
+    return paged({ base, values, searchParams: s, sortable, defaultSort: "tgl_transaksi DESC, urut DESC, id DESC" })
+}
+
+export async function totalHistorySimpanan(s: SearchParams) {
+    const { values, p } = params()
+    const where: string[] = []
+    const cari = sp(s, "search")
+    if (cari) {
+        const kw = p(`%${cari}%`)
+        where.push(`(s.anggota_id = ANY (ARRAY(SELECT b.id FROM anggota b WHERE b.kode_agt ILIKE ${kw} OR b.nik ILIKE ${kw} OR b.nama ILIKE ${kw})) OR s.no_bukti ILIKE ${kw})`)
+    }
+    if (sp(s, "jenis")) where.push(`s.jenis_simpanan = ${p(sp(s, "jenis"))}`)
+    const asal = sp(s, "asal")
+    if (asal === "M") where.push(`s.sumber_proses NOT LIKE 'sistem_%'`)
+    else if (asal === "S") where.push(`s.sumber_proses LIKE 'sistem_%'`)
+    if (isTanggal(sp(s, "dari"))) where.push(`s.tgl_transaksi >= ${p(sp(s, "dari"))}`)
+    if (isTanggal(sp(s, "sampai"))) where.push(`s.tgl_transaksi <= ${p(sp(s, "sampai"))}`)
+    const jTrx = sp(s, "jenis_trx")
+    if (jTrx === "pengambilan") where.push(`s.rp_pengambilan > 0`)
+    else if (jTrx === "setoran") where.push(`s.rp_setoran > 0 AND s.rp_pengambilan = 0`)
+    else if (jTrx === "batal") where.push(`(s.no_bukti LIKE 'BTL%' OR EXISTS (SELECT 1 FROM transaksi_koreksi k WHERE k.jenis = 'simpanan' AND k.aksi = 'batal' AND s.no_bukti IN (k.no_bukti, k.no_bukti_pembalik)))`)
+
+    const [tot] = await query<{ setoran: number; pengambilan: number }>(
+        `SELECT COALESCE(SUM(s.rp_setoran), 0) AS setoran, COALESCE(SUM(s.rp_pengambilan), 0) AS pengambilan
+           FROM simpanan s JOIN anggota a ON a.id = s.anggota_id
+          ${where.length ? `WHERE ${where.join(" AND ")}` : ""}`,
+        values,
+    )
+    return tot
+}
+
 export interface BuktiSimpanan {
     no_bukti: string; tgl_transaksi: string; jenis_simpanan: string; nama_simpanan: string | null; kode_agt: string; nik: string | null; nama: string
     rp_setoran: number; rp_pengambilan: number; deskripsi: string | null; opr: string | null; sumber_proses: string

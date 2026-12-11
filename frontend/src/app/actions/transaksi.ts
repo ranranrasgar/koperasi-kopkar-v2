@@ -9,7 +9,7 @@ import { cairkanPinjaman, bayarAngsuran, rencanaAngsuran } from "@kopkar/backend
 import { bacaQr } from "@kopkar/backend/src/anggota/qr.ts"
 import { akunDetail } from "@/lib/queries/akuntansi"
 import { hapusCacheAudit } from "@/lib/queries/audit"
-import { batalBukti, batalPinjaman, buatJurnalSusulan, cekBatalLintasBulan, rancangJurnalSusulan, type RancanganJurnal } from "@kopkar/backend/src/posting/koreksi.ts"
+import { batalBukti, batalPinjaman, buatJurnalSusulan, cekBatalLintasBulan, hapusPasanganBatal, hapusPermanenBukti, hapusPermanenPinjaman, hapusSemuaPasanganBatal, rancangJurnalSusulan, tahunTutupBukuTerakhir, type RancanganJurnal } from "@kopkar/backend/src/posting/koreksi.ts"
 import { hapusTitipan, postingTitipan, tambahTitipan } from "@kopkar/backend/src/posting/titipan.ts"
 import { cairkanKpr, bayarAngsuranKpr } from "@kopkar/backend/src/posting/kpr.ts"
 import { kirimInfoPencairan } from "@kopkar/backend/src/anggota/info-pinjaman.ts"
@@ -556,32 +556,84 @@ export async function riwayatAnggotaAction(kodeAgt: string): Promise<RiwayatAngg
 
 // ---------- koreksi ----------
 
-/** Batalkan satu bukti dengan pembalik bertanggal hari ini. Aturannya di backend/src/posting/koreksi.ts. */
-export async function batalBuktiAction(noBukti: string, alasan: string): Promise<Hasil> {
+/** Batalkan satu bukti dengan pembalik bertanggal hari ini, atau hapus permanen (superadmin, tahun buku terbuka). */
+export async function batalBuktiAction(noBukti: string, alasan: string, hapusPermanen = false): Promise<Hasil> {
     return posting([MENU.batalTransaksi], "hapus", async (o) => {
+        if (hapusPermanen) {
+            if (!o.superadmin) throw new InputSalah("Hapus permanen hanya untuk superadmin")
+            await tx((db) => hapusPermanenBukti(db, { noBukti, tanggal: hariIni(), alasan, opr: o.nama, operatorId: o.id }))
+            hapusCacheAudit()
+            return { ok: true, pesan: `Bukti ${noBukti} dihapus permanen dan diarsipkan ke Audit Data` }
+        }
         const r = await tx((db) => batalBukti(db, { noBukti, tanggal: hariIni(), alasan, opr: o.nama, operatorId: o.id }))
         hapusCacheAudit()
         return { ok: true, pesan: `Bukti ${noBukti} dibatalkan dengan pembalik ${r.noBukti}` }
     })
 }
 
-/** Batalkan satu pinjaman tunai seluruhnya: semua angsuran dari yang terakhir, lalu pencairannya, dalam satu transaksi. Izin sama dengan batal bukti. */
-export async function batalPinjamanAction(noPinjaman: string, alasan: string): Promise<Hasil> {
+/** Batalkan satu pinjaman tunai seluruhnya (atau hapus permanen oleh superadmin di tahun buku terbuka). */
+export async function batalPinjamanAction(noPinjaman: string, alasan: string, hapusPermanen = false): Promise<Hasil> {
     return posting([MENU.batalTransaksi], "hapus", async (o) => {
+        if (hapusPermanen) {
+            if (!o.superadmin) throw new InputSalah("Hapus permanen hanya untuk superadmin")
+            const r = await tx((db) => hapusPermanenPinjaman(db, { noBukti: noPinjaman, tanggal: hariIni(), alasan, opr: o.nama, operatorId: o.id }))
+            hapusCacheAudit()
+            return { ok: true, pesan: `Pinjaman ${noPinjaman} dihapus permanen (${r.angsuran.length} angsuran + pencairan, diarsipkan ke Audit Data)` }
+        }
         const r = await tx((db) => batalPinjaman(db, { noBukti: noPinjaman, tanggal: hariIni(), alasan, opr: o.nama, operatorId: o.id }))
         hapusCacheAudit()
         return { ok: true, pesan: `Pinjaman ${noPinjaman} dibatalkan: ${r.angsuran.length} angsuran dan pencairannya (pembalik ${r.pencairan})` }
     })
 }
 
-/** Cek peringatan apakah bukti asal bertanggal bulan berbeda pada tahun berjalan; hanya membaca. */
-export async function cekBatalLintasBulanAction(noBukti: string): Promise<{ tanggalAsal: string } | null> {
+/** Cek peringatan lintas bulan dan apakah transaksi berada di tahun buku terbuka (boleh hapus permanen oleh superadmin). */
+export async function cekBatalLintasBulanAction(noBukti: string): Promise<{ tanggalAsal: string | null; bolehHapusPermanen: boolean } | null> {
     try {
-        await operatorAktif([MENU.batalTransaksi])
-        return await cekBatalLintasBulan(pool, noBukti, hariIni())
+        const o = await operatorAktif([MENU.batalTransaksi])
+        const [lintas, tutup, [tglRow]] = await Promise.all([
+            cekBatalLintasBulan(pool, noBukti, hariIni()),
+            o.superadmin ? tahunTutupBukuTerakhir(pool) : Promise.resolve(0),
+            o.superadmin
+                ? query<{ tgl: string }>(
+                    `SELECT tgl_transaksi::text AS tgl FROM simpanan WHERE no_bukti = $1
+                     UNION ALL SELECT tanggal_angsuran::text FROM pinjaman_tunai_rincian WHERE no_bukti = $1 AND no_bukti <> no_pinjaman
+                     UNION ALL SELECT tgl_pinjaman::text FROM pinjaman_tunai WHERE no_pinjaman = $1
+                     UNION ALL SELECT tanggal_angsuran::text FROM kpr_rincian WHERE no_bukti = $1
+                     UNION ALL SELECT tgl_pinjaman::text FROM kpr WHERE no_pinjaman = $1
+                     LIMIT 1`,
+                    [noBukti],
+                )
+                : Promise.resolve([]),
+        ])
+        const tahunAsal = tglRow?.tgl ? Number(tglRow.tgl.slice(0, 4)) : 0
+        const bolehHapusPermanen = Boolean(o.superadmin && tahunAsal > 0 && (tutup === 0 || tahunAsal > tutup))
+        return { tanggalAsal: lintas?.tanggalAsal ?? null, bolehHapusPermanen }
     } catch {
         return null
     }
+}
+
+/** Bersihkan permanen pasangan transaksi yang sudah dibatalkan (bukti asal + pembalik) pada tahun buku berjalan; hanya superadmin. */
+export async function hapusPasanganBatalAction(idKoreksi: number): Promise<Hasil> {
+    return posting([MENU.batalTransaksi], "hapus", async (o) => {
+        if (!o.superadmin) throw new InputSalah("Hapus permanen hanya untuk superadmin")
+        const r = await tx((db) => hapusPasanganBatal(db, idKoreksi, o.nama, o.id))
+        hapusCacheAudit()
+        revalidatePath("/dashboard/settings/audit")
+        revalidatePath("/dashboard/accounting/journal")
+        return { ok: true, pesan: `Pasangan ${r.noBukti}${r.pembalik ? ` & ${r.pembalik}` : ""} dihapus permanen` }
+    })
+}
+
+export async function hapusSemuaPasanganBatalAction(): Promise<Hasil> {
+    return posting([MENU.batalTransaksi], "hapus", async (o) => {
+        if (!o.superadmin) throw new InputSalah("Hapus permanen hanya untuk superadmin")
+        const n = await tx((db) => hapusSemuaPasanganBatal(db, o.nama, o.id))
+        hapusCacheAudit()
+        revalidatePath("/dashboard/settings/audit")
+        revalidatePath("/dashboard/accounting/journal")
+        return { ok: true, pesan: `${n} pasangan transaksi batal tahun buku berjalan dihapus permanen` }
+    })
 }
 
 /** Pratinjau jurnal susulan; hanya membaca. */

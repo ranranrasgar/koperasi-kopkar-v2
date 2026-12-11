@@ -14,3 +14,7 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_simpanan_anggota_cover ON simpanan (a
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_simpanan_no_bukti_trgm ON simpanan USING gin (no_bukti gin_trgm_ops);
 -- Jurnal Penyesuaian (status = 'Penyesuaian', sedikit baris): daftar dan neraca lajur tanpa memindai seluruh jurnal.
 CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_jurnal_umum_penyesuaian ON jurnal_umum (tanggal_jurnalumum) INCLUDE (kode_perkiraan, debit_jurnalumum, kredit_jurnalumum, nomor_bukti) WHERE status = 'Penyesuaian';
+-- Audit Data: percepat pencocokan nomor_bukti, cek jurnal simpanan yatim, dan scan pinjaman_tunai_rincian per tanggal.
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_jurnal_umum_sumber_tipe_tgl ON jurnal_umum (sumber_tipe, tanggal_jurnalumum) INCLUDE (nomor_bukti, debit_jurnalumum);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_jurnal_umum_nomor_bukti_cover ON jurnal_umum (nomor_bukti) INCLUDE (debit_jurnalumum, kredit_jurnalumum);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_pinjaman_tunai_rincian_tgl_cover ON pinjaman_tunai_rincian (tanggal_angsuran) INCLUDE (no_bukti, pinjaman_tunai_id, debit_pokok, debit_bunga, rp_adm, rp_provisi);

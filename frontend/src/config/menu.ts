@@ -110,6 +110,11 @@ export const allGroups: MenuGroup[] = [
                 href: "/dashboard/savings/ledger"
             },
             {
+                label: "History Transaksi",
+                icon: "history",
+                href: "/dashboard/savings/history"
+            },
+            {
                 label: "Kartu Simpanan",
                 icon: "badge",
                 href: "/dashboard/savings/cards"
@@ -143,6 +148,11 @@ export const allGroups: MenuGroup[] = [
                 label: "Daftar Pinjaman",
                 icon: "receipt_long",
                 href: "/dashboard/loans"
+            },
+            {
+                label: "History Transaksi",
+                icon: "history",
+                href: "/dashboard/loans/history"
             },
             {
                 label: "Titipan Angsuran",

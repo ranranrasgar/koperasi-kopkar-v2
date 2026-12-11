@@ -159,6 +159,114 @@ export const loanLedgerConfig: ModuleConfig = {
     ],
 }
 
+const BADGE_ASAL_MS: Record<string, { label: string; color: string }> = {
+    M: { label: "M", color: "blue" },
+    S: { label: "S", color: "green" },
+}
+
+const FILTER_ASAL_MS = [
+    { label: "M - Manual", value: "M" },
+    { label: "S - Sistem", value: "S" },
+]
+
+export const savingsHistoryConfig: ModuleConfig = {
+    title: "History Transaksi Simpanan",
+    description: "Riwayat setoran, pencairan/pengambilan, dan pembatalan simpanan anggota (M = Manual, S = Sistem).",
+    rowKey: "no_bukti",
+    searchPlaceholder: "No. bukti, kode, KPK, atau nama anggota",
+    filterBaris: 4,
+    filters: [
+        { key: "jenis", label: "Jenis Simpanan", type: "select", options: [] },
+        {
+            key: "jenis_trx",
+            label: "Jenis Transaksi",
+            type: "select",
+            options: [
+                { label: "Setoran", value: "setoran" },
+                { label: "Pencairan / Pengambilan", value: "pengambilan" },
+                { label: "Batal / Pembalik", value: "batal" },
+            ],
+        },
+        { key: "asal", label: "Asal (M/S)", type: "select", options: FILTER_ASAL_MS },
+        { key: "dari", label: "Dari Tanggal", type: "date" },
+        { key: "sampai", label: "Sampai Tanggal", type: "date" },
+    ],
+    columns: [
+        { key: "tgl_transaksi", label: "Tanggal", type: "date", sortable: true },
+        { key: "no_bukti", label: "No. Bukti", type: "string", mono: true },
+        { key: "kode_agt", label: "Kode Agt", type: "string", mono: true },
+        { key: "nik", label: "KPK", type: "string", hidden: true },
+        { key: "nama", label: "Nama Anggota", type: "string" },
+        { key: "nama_simpanan", label: "Jenis", type: "string" },
+        {
+            key: "jenis_trx",
+            label: "Transaksi",
+            type: "badge",
+            badgeMap: {
+                setoran: { label: "Setoran", color: "green" },
+                pengambilan: { label: "Pencairan", color: "orange" },
+                batal: { label: "Batal", color: "red" },
+            },
+        },
+        { key: "rp_setoran", label: "Setoran", type: "currency" },
+        { key: "rp_pengambilan", label: "Pencairan", type: "currency" },
+        { key: "asal_ms", label: "Asal", type: "badge", badgeMap: BADGE_ASAL_MS },
+        { key: "deskripsi", label: "Keterangan", type: "string" },
+        { key: "opr", label: "Operator", type: "string", hidden: true },
+    ],
+}
+
+export const loanHistoryConfig: ModuleConfig = {
+    title: "History Transaksi Pinjaman",
+    description: "Riwayat pencairan, angsuran, pelunasan, dan pembatalan pinjaman anggota (M = Manual, S = Sistem).",
+    rowKey: "id_baris",
+    searchPlaceholder: "No. bukti, no. pinjaman, kode, KPK, atau nama",
+    filterBaris: 4,
+    filters: [
+        { key: "grup", label: "Grup", type: "select", options: [] },
+        { key: "kredit", label: "Jenis Pinjaman", type: "select", options: [] },
+        {
+            key: "jenis_trx",
+            label: "Jenis Transaksi",
+            type: "select",
+            options: [
+                { label: "Pencairan", value: "pencairan" },
+                { label: "Angsuran / Pelunasan", value: "angsuran" },
+                { label: "Batal / Pembalik", value: "batal" },
+            ],
+        },
+        { key: "asal", label: "Asal (M/S)", type: "select", options: FILTER_ASAL_MS },
+        { key: "dari", label: "Dari Tanggal", type: "date" },
+        { key: "sampai", label: "Sampai Tanggal", type: "date" },
+    ],
+    columns: [
+        { key: "tanggal_angsuran", label: "Tanggal", type: "date", sortable: true },
+        { key: "no_bukti", label: "No. Bukti", type: "string", mono: true },
+        { key: "no_pinjaman", label: "No. Pinjaman", type: "string", mono: true, tautan: "/dashboard/loans/{no_pinjaman}" },
+        { key: "kode_agt", label: "Kode Agt", type: "string", mono: true, hidden: true },
+        { key: "nik", label: "KPK", type: "string", hidden: true },
+        { key: "nama", label: "Nama Anggota", type: "string" },
+        { key: "nama_kredit", label: "Jenis", type: "string" },
+        {
+            key: "jenis_trx",
+            label: "Transaksi",
+            type: "badge",
+            badgeMap: {
+                pencairan: { label: "Pencairan", color: "blue" },
+                angsuran: { label: "Angsuran", color: "green" },
+                batal: { label: "Batal", color: "red" },
+            },
+        },
+        { key: "angsuran_ke", label: "Ke", type: "number" },
+        { key: "pokok", label: "Pokok", type: "currency" },
+        { key: "jasa", label: "Jasa", type: "currency" },
+        { key: "total", label: "Nominal", type: "currency" },
+        { key: "asal_ms", label: "Asal", type: "badge", badgeMap: BADGE_ASAL_MS },
+        { key: "deskripsi", label: "Keterangan", type: "string" },
+        { key: "opr", label: "Operator", type: "string", hidden: true },
+    ],
+}
+
 export const coaConfig: ModuleConfig = {
     title: "Chart of Accounts (COA)",
     description: "Bagan akun klasifikasi pembukuan koperasi.",

@@ -81,7 +81,7 @@ export function alasanTerkunci(nomorBukti: string): string | null {
 async function alasanBatal(db: Pick<Db, 'query'>, nomorBukti: string): Promise<string | null> {
     const k = (await db.query<{ no_bukti: string; no_bukti_pembalik: string }>(
         "SELECT no_bukti, no_bukti_pembalik FROM transaksi_koreksi WHERE aksi = 'batal' AND $1 IN (no_bukti, no_bukti_pembalik) LIMIT 1", [nomorBukti])).rows[0];
-    return k ? `Bukti ini bagian dari pembatalan ${k.no_bukti} (pembalik ${k.no_bukti_pembalik}). Jurnal asal dan pembaliknya saling meniadakan, jadi tidak bisa diubah atau dihapus.` : null;
+    return k ? `Bukti ini bagian dari pembatalan ${k.no_bukti} (pembalik ${k.no_bukti_pembalik}). Jurnal asal dan pembaliknya saling meniadakan, jadi tidak bisa diubah atau dihapus satuan (Superadmin dapat membersihkan pasangannya sekaligus di Sistem -> Audit Data bagian Riwayat koreksi).` : null;
 }
 
 /** Bukti manual: Jurnal Umum, Jurnal Penyesuaian, Bank Book. */

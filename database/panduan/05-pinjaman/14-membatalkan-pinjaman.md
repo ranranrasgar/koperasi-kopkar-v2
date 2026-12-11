@@ -31,7 +31,8 @@ Operator berizin **D** pada baris Audit Data (Batal Transaksi) di **Kelola Hak A
    - membuat bukti pembalik bertanggal **hari ini**,
    - membalik jurnal asal baris per baris (akun kas/bank sama dengan transaksi asal),
    - mencatat pembatalan di **Audit Data → Riwayat koreksi** (waktu, bukti, alasan, operator).
-7. Halaman diperbarui dan pesan hasil menyebutkan nomor bukti pembaliknya.
+7. Khusus **Superadmin** pada transaksi **tahun buku berjalan** (belum tutup buku) dan bukan dari Potongan Gaji, tersedia centang **Hapus Permanen** untuk menghapus baris transaksi beserta jurnalnya agar mutasi Bank/Neraca bulan asal langsung bersih tanpa pembalik lintas bulan (arsip data & jurnal lama tetap tersimpan di **Audit Data**). Transaksi tahun buku yang sudah tutup buku tetap wajib memakai jurnal pembalik.
+8. Halaman diperbarui dan pesan hasil menyebutkan nomor bukti pembaliknya (atau keterangan penghapusan permanen).
 
 Di **Mode Uji**, pembatalan dijalankan lalu langsung di-rollback, jadi tidak tersimpan.
 

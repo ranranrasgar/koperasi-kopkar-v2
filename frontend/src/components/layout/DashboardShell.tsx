@@ -47,7 +47,9 @@ function ShellContent({ children, operator }: { children: React.ReactNode; opera
 const HALAMAN_LEBAR = [
     "/dashboard/members",          // Daftar Anggota: 25 kolom bisa dipilih
     "/dashboard/savings",          // Rekap Simpanan: 17+ kolom
+    "/dashboard/savings/history",  // History Transaksi Simpanan: banyak kolom & keterangan panjang
     "/dashboard/loans",            // Daftar Pinjaman: 26 kolom
+    "/dashboard/loans/history",    // History Transaksi Pinjaman: banyak kolom & keterangan panjang
     "/dashboard/loans/kpr",        // Daftar KPR: 16 kolom
     "/dashboard/loans/ledger",     // Buku Pinjaman: 13+ kolom
     "/dashboard/loans/bad-debts",  // Kredit Macet: 10 kolom
