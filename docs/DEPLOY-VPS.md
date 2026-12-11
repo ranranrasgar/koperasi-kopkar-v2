@@ -531,38 +531,26 @@ docker compose exec -T db sh -c 'pg_dump -U kopkar kopkar_mjs_2000 | psql -U kop
 ### 2. Nyalakan / Matikan Container Training
 
 ```bash
-# Nyalakan container training
-docker compose -f docker-compose.yml -f docker-compose.training.yml up -d admin-training anggota-training
+# Nyalakan container admin training (port 3101)
+docker compose -f docker-compose.yml -f docker-compose.training.yml up -d admin-training
 
 # Hentikan setelah selesai training untuk menghemat RAM
-docker compose -f docker-compose.yml -f docker-compose.training.yml stop admin-training anggota-training
+docker compose -f docker-compose.yml -f docker-compose.training.yml stop admin-training
 ```
 
 ### 3. Subdomain Nginx & SSL untuk Training
 
-Tambahkan A record DNS untuk `training-admin` dan `training` ke IP VPS, lalu buat `/etc/nginx/sites-available/kopkar-training`:
+Tambahkan A record DNS `training` ke IP VPS, lalu buat `/etc/nginx/sites-available/kopkar-training` (mengarah ke `admin-training` di port `3101`):
 
 ```nginx
 server {
     listen 80;
-    server_name training-admin.kopkarmjsmattel.com;
+    server_name training.kopkarmjsmattel.com;
     client_max_body_size 12m;
+    proxy_read_timeout 900s;
+    proxy_send_timeout 900s;
     location / {
         proxy_pass http://127.0.0.1:3101;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-
-server {
-    listen 80;
-    server_name training.kopkarmjsmattel.com;
-    client_max_body_size 8m;
-    location / {
-        proxy_pass http://127.0.0.1:3201;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Host $host;
@@ -575,9 +563,9 @@ server {
 Aktifkan dan pasang SSL:
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/kopkar-training /etc/nginx/sites-enabled/kopkar-training
+sudo ln -sf /etc/nginx/sites-available/kopkar-training /etc/nginx/sites-enabled/kopkar-training
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d training-admin.kopkarmjsmattel.com -d training.kopkarmjsmattel.com
+sudo certbot --nginx -d training.kopkarmjsmattel.com
 ```
 
 
