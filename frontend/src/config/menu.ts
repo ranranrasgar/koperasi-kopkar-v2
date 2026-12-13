@@ -353,6 +353,16 @@ export const allGroups: MenuGroup[] = [
                 label: "Himbauan & Promo",
                 icon: "local_offer",
                 href: "/dashboard/himbauan"
+            },
+            {
+                label: "Program Kupon",
+                icon: "confirmation_number",
+                href: "/dashboard/kupon"
+            },
+            {
+                label: "Tukar Kupon",
+                icon: "qr_code_scanner",
+                href: "/dashboard/kupon/tukar"
             }
         ]
     },

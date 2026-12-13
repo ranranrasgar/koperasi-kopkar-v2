@@ -819,3 +819,61 @@ CROSS JOIN (
     LIMIT 1
 ) AS ref
 WHERE NOT EXISTS (SELECT 1 FROM jenis_kredit jk WHERE jk.kode_kredit = v.kode_kredit);
+
+-- Modul Kupon Anggota (docs/superpowers/specs/2026-12-13-kupon-anggota-design.md). Logika di backend/src/kupon.ts.
+-- Program kupon: anggota yang mencairkan pinjaman dalam periode tgl_dari..tgl_sampai mendapat satu kupon hadiah.
+CREATE TABLE IF NOT EXISTS kupon_program (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nama varchar(100) NOT NULL,
+    hadiah varchar(500) NOT NULL,
+    gambar_id bigint REFERENCES pengumuman_gambar(id) ON DELETE SET NULL,
+    tgl_dari date NOT NULL,
+    tgl_sampai date NOT NULL,
+    tgl_kedaluwarsa date NOT NULL,
+    syarat jsonb NOT NULL DEFAULT '{}',
+    aturan_urut varchar(10) NOT NULL DEFAULT 'nama' CHECK (aturan_urut IN ('nama', 'kode', 'tgl_cair')),
+    status varchar(10) NOT NULL DEFAULT 'draf' CHECK (status IN ('draf', 'terbit', 'selesai', 'batal')),
+    alasan_batal varchar(255),
+    dibuat_oleh varchar(50),
+    dibuat_pada timestamptz NOT NULL DEFAULT now(),
+    diubah_pada timestamptz NOT NULL DEFAULT now(),
+    diterbitkan_oleh varchar(50),
+    diterbitkan_pada timestamptz,
+    CHECK (tgl_dari <= tgl_sampai)
+);
+
+-- Sesi penukaran; warna kupon mengikuti sesinya.
+CREATE TABLE IF NOT EXISTS kupon_sesi (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    program_id bigint NOT NULL REFERENCES kupon_program(id) ON DELETE CASCADE,
+    nama varchar(50) NOT NULL,
+    tanggal date NOT NULL,
+    jam_mulai time NOT NULL,
+    jam_selesai time NOT NULL,
+    lokasi varchar(100) NOT NULL,
+    warna varchar(20) NOT NULL,
+    kuota integer NOT NULL CHECK (kuota > 0),
+    urut integer NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS ix_kupon_sesi_program ON kupon_sesi (program_id);
+
+-- Satu baris per anggota per program. draf/dikeluarkan = sebelum terbit; aktif/ditukar/batal = sesudah terbit.
+CREATE TABLE IF NOT EXISTS kupon (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    program_id bigint NOT NULL REFERENCES kupon_program(id) ON DELETE CASCADE,
+    sesi_id bigint REFERENCES kupon_sesi(id) ON DELETE SET NULL,
+    anggota_id bigint NOT NULL REFERENCES anggota(id) ON DELETE CASCADE,
+    kode varchar(12) UNIQUE,
+    status varchar(12) NOT NULL DEFAULT 'draf' CHECK (status IN ('draf', 'dikeluarkan', 'aktif', 'ditukar', 'batal')),
+    manual boolean NOT NULL DEFAULT false,
+    alasan varchar(255),
+    ditukar_pada timestamptz,
+    ditukar_oleh varchar(50),
+    diambil_oleh varchar(100),
+    di_luar_sesi boolean NOT NULL DEFAULT false,
+    peringatan_diabaikan varchar(100),
+    dibuat_pada timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (program_id, anggota_id)
+);
+CREATE INDEX IF NOT EXISTS ix_kupon_anggota ON kupon (anggota_id);
+CREATE INDEX IF NOT EXISTS ix_kupon_sesi ON kupon (sesi_id);

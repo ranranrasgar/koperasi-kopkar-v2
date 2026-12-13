@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { BadgeCheck, Bell, BookOpen, Coins, FilePen, KeyRound, LockKeyhole, Mail, MessageSquare, ReceiptText, Wallet } from "lucide-react"
+import { BadgeCheck, Bell, BookOpen, Coins, FilePen, KeyRound, LockKeyhole, Mail, MessageSquare, ReceiptText, Ticket, Wallet } from "lucide-react"
 import { hitungBelumDibaca } from "@kopkar/backend/src/anggota/pesan.ts"
 import { statusEmail } from "@kopkar/backend/src/anggota/verifikasi-email.ts"
 import { FotoProfil } from "@/components/FotoProfil"
@@ -53,6 +53,7 @@ export default async function AkunPage() {
                         <h2 className={judul}>Layanan</h2>
                         <Kartu className="divide-y divide-garis">
                             <BarisTautan href="/ajukan" ikon={FilePen} judul="Ajukan pinjaman" sub="Hitung perkiraan dan kirim pengajuan" />
+                            <BarisTautan href="/kupon" ikon={Ticket} judul="Kupon saya" sub="Kupon hadiah dan jadwal penukarannya" />
                             <BarisTautan href="/pesan" ikon={MessageSquare} judul="Pesan ke koperasi" sub="Tanya atau sampaikan sesuatu ke pengurus"
                                 lencana={balasanBaru > 0 ? `${balasanBaru} baru` : undefined} />
                             <BarisTautan href="/notifikasi" ikon={Bell} judul="Notifikasi" sub="Keputusan pengajuan dan pengumuman" />

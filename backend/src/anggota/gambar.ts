@@ -50,7 +50,9 @@ export async function lepasGambar(db: Db, jenis: JenisRef, refId: number) {
 }
 
 export async function bersihkanYatim(db: Db) {
-    await db.query('DELETE FROM pengumuman_gambar g WHERE NOT EXISTS (SELECT 1 FROM pengumuman_gambar_ref r WHERE r.gambar_id = g.id)');
+    // Gambar program kupon disimpan di kupon_program.gambar_id (bukan pengumuman_gambar_ref), jadi ikut dijaga.
+    await db.query(`DELETE FROM pengumuman_gambar g WHERE NOT EXISTS (SELECT 1 FROM pengumuman_gambar_ref r WHERE r.gambar_id = g.id)
+        AND NOT EXISTS (SELECT 1 FROM kupon_program p WHERE p.gambar_id = g.id)`);
 }
 
 /** Id gambar yang menempel pada satu pengumuman, atau null. */

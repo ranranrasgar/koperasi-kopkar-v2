@@ -9,11 +9,13 @@ import type { AnggotaRingkas } from "@/lib/queries/anggota"
 const JEDA_MS = 250
 
 /** Pindai QR dari HP anggota lewat kamera (webcam), atau alat pemindai USB yang mengetik ke kotak isian lalu Enter. */
-export function PindaiQr({ buka, onTutup, onHasil, baca = bacaQrAction }: {
-    buka: boolean; onTutup: () => void; onHasil: (a: AnggotaRingkas) => void
-    /** Pengolah hasil pindai; bawaan untuk form transaksi. */
-    baca?: (teks: string) => Promise<{ ok: true; anggota: AnggotaRingkas } | { ok: false; error: string }>
+export function PindaiQr<T = AnggotaRingkas>({ buka, onTutup, onHasil, baca, judul = "Pindai QR anggota", keterangan = "Arahkan QR di HP anggota ke kamera. Periksa nama anggota sebelum menyimpan." }: {
+    buka: boolean; onTutup: () => void; onHasil: (a: T) => void
+    /** Pengolah hasil pindai; bawaan untuk form transaksi (bacaQrAction). */
+    baca?: (teks: string) => Promise<{ ok: true; anggota: T } | { ok: false; error: string }>
+    judul?: string; keterangan?: string
 }) {
+    const bacaQr = baca ?? (bacaQrAction as unknown as NonNullable<typeof baca>)
     const video = useRef<HTMLVideoElement>(null)
     const [galat, setGalat] = useState("")
     const [kamera, setKamera] = useState("")
@@ -23,7 +25,7 @@ export function PindaiQr({ buka, onTutup, onHasil, baca = bacaQrAction }: {
     const proses = async (isi: string) => {
         if (sibuk.current) return
         sibuk.current = true
-        const r = await baca(isi)
+        const r = await bacaQr(isi)
         if (r.ok) { onHasil(r.anggota); onTutup() } else setGalat(r.error)
         setTeks("")
         setTimeout(() => { sibuk.current = false }, r.ok ? 0 : 2000) // QR yang sama tetap terlihat kamera; jangan dibaca berulang
@@ -67,7 +69,7 @@ export function PindaiQr({ buka, onTutup, onHasil, baca = bacaQrAction }: {
     }, [buka])
 
     return (
-        <ModalForm open={buka} onOpenChange={(b) => { if (!b) onTutup() }} kunci={false} judul="Pindai QR anggota" keterangan="Arahkan QR di HP anggota ke kamera. Periksa nama anggota sebelum menyimpan.">
+        <ModalForm open={buka} onOpenChange={(b) => { if (!b) onTutup() }} kunci={false} judul={judul} keterangan={keterangan}>
             <div className="space-y-3 text-sm">
                 {kamera ? <p className="rounded-md border p-3 text-muted-foreground">{kamera}</p>
                     : <video ref={video} muted playsInline aria-label="Tampilan kamera" className="aspect-video w-full rounded-md bg-black object-cover" />}

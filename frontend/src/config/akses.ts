@@ -98,6 +98,10 @@ export const MENU = {
     lemburKaryawan: "Lembur Karyawan (web)",
     penggajian: "Penggajian (web)",
     pengajuanSukarela: "Pengajuan Pencairan Sukarela (web)",
+    // Khusus web; program kupon hadiah untuk anggota yang meminjam dalam periode tertentu (backend/src/kupon.ts).
+    programKupon: "Program Kupon (web)",
+    // Khusus web; petugas penukaran kupon (pindai QR / cari kode). Aksi ubah = batalkan penukaran.
+    tukarKupon: "Tukar Kupon (web)",
 } as const
 
 /**
@@ -232,6 +236,9 @@ export const AKSES_HALAMAN: Record<string, string[]> = {
     "/dashboard/kantin/stok": [MENU.stokKantin],
     "/dashboard/kantin/penjualan": [MENU.penjualanKantin],
     "/dashboard/unit-usaha/penyelesaian": [MENU.penyelesaianTenant],
+    "/dashboard/kupon": [MENU.programKupon],
+    "/dashboard/kupon/[id]": [MENU.programKupon],
+    "/dashboard/kupon/tukar": [MENU.tukarKupon],
 }
 
 /** Menu yang memakai pencarian anggota di form transaksi. */
@@ -254,6 +261,7 @@ export const AKSI_IZIN: Record<string, readonly AksiIzin[]> = {
     [MENU.titipan]: ["tambah", "hapus"], [MENU.jurnalUmum]: SEMUA, [MENU.jurnalPenyesuaian]: SEMUA, [MENU.bankBook]: SEMUA,
     [MENU.generatePotongan]: ["tambah", "ubah"], [MENU.unitUsaha]: ["tambah", "ubah"], [MENU.produkKantin]: ["tambah", "ubah"],
     [MENU.kasirKantin]: TAMBAH, [MENU.stokKantin]: ["tambah", "hapus"], [MENU.penjualanKantin]: ["hapus"], [MENU.penyelesaianTenant]: ["tambah", "hapus"], [MENU.dataKaryawan]: ["tambah", "ubah"], [MENU.pengaturanGaji]: UBAH, [MENU.lemburKaryawan]: ["tambah", "hapus"], [MENU.penggajian]: SEMUA, [MENU.tutupBuku]: TAMBAH, [MENU.hitungShu]: TAMBAH, [MENU.shu]: ["tambah", "hapus"],
+    [MENU.programKupon]: SEMUA, [MENU.tukarKupon]: UBAH,
 }
 
 /**

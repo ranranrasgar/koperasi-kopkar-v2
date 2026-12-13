@@ -6,6 +6,9 @@ import { AjakanPasang } from "@/components/AjakanPasang"
 import { BarisRiwayat } from "@/components/BarisRiwayat"
 import { KartuSaldo } from "@/components/KartuSaldo"
 import { KarosselPengumuman } from "@/components/KarosselPengumuman"
+import { KartuKuponAnggota, keadaanKupon } from "@/components/KartuKuponAnggota"
+import { kuponSaya } from "@kopkar/backend/src/kupon.ts"
+import { pool } from "@/lib/db"
 import { BarisTautan, Blok, JudulBagian, Kartu, Kemajuan } from "@/components/ui"
 import { wajibMasuk } from "@/lib/anggota"
 import { pinjamanAktif, potonganBulanIni, profil, riwayat, saldoSimpanan, shu, slidePengumuman, tahunShu, trenSimpanan } from "@/lib/data"
@@ -63,10 +66,11 @@ export default async function BerandaPage() {
 
     const id = a.anggotaId
     const dataAnggota = profil(id)
-    const [simpanan, pinjaman, potongan, data, tahun, slide, aktivitas, tren] = await Promise.all([
+    const [simpanan, pinjaman, potongan, data, tahun, slide, aktivitas, tren, kupon] = await Promise.all([
         saldoSimpanan(id), pinjamanAktif(id), potonganBulanIni(id), dataAnggota, tahunShu(), dataAnggota.then((d) => slidePengumuman(d?.status_staff ?? "")),
-        riwayat(id, 4), trenSimpanan(id, 6),
+        riwayat(id, 4), trenSimpanan(id, 6), kuponSaya(pool, id),
     ])
+    const kuponAktif = kupon.filter((k) => keadaanKupon(k).bisaDitukar)
     const shuTerakhir = tahun[0] ? await shu(id, tahun[0]) : null
     const totalSimpanan = simpanan.filter((s) => s.kode !== "01").reduce((t, s) => t + s.saldo, 0)
     const sisaTunai = pinjaman.filter((p) => p.jenis === "tunai").reduce((t, p) => t + p.sisa, 0)
@@ -93,6 +97,11 @@ export default async function BerandaPage() {
             <AjakanPasang />
 
             <KarosselPengumuman slide={slide} />
+
+            {kuponAktif.length > 0 && <>
+                <JudulBagian href="/kupon">Kupon saya</JudulBagian>
+                <KartuKuponAnggota k={kuponAktif[0]} />
+            </>}
 
             <JudulBagian href={pinjaman.length ? "/pinjaman" : undefined}>Pinjaman berjalan</JudulBagian>
             {!utama ? (
