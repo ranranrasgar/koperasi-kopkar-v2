@@ -294,7 +294,7 @@ export async function batalkanProgram(db: Db, programId: number, alasan: string)
 
 export interface InfoKupon {
     id: number; kode: string | null; status: string; kedaluwarsa: boolean; alasan: string | null; manual: boolean;
-    programId: number; program: string; hadiah: string; programStatus: string; gambarId: number | null; tglKedaluwarsa: string;
+    programId: number; program: string; hadiah: string; programStatus: string; gambarId: number | null; gambarToken: string | null; tglKedaluwarsa: string;
     sesiId: number | null; sesi: string | null; tanggal: string | null; jamMulai: string | null; jamSelesai: string | null;
     lokasi: string | null; warna: string | null;
     anggotaId: number; kodeAgt: string; nama: string; anggotaAktif: boolean;
@@ -304,19 +304,20 @@ export interface InfoKupon {
 /** Baris kupon lengkap; $1 = tanggal acuan kedaluwarsa (NULL = hari ini). Parameter filter mulai $2. */
 const SELECT_KUPON = `
     SELECT k.id, k.kode, k.status, p.tgl_kedaluwarsa < COALESCE($1::date, current_date) AS kedaluwarsa, k.alasan, k.manual,
-           p.id AS program_id, p.nama AS program, p.hadiah, p.status AS program_status, p.gambar_id, p.tgl_kedaluwarsa,
+           p.id AS program_id, p.nama AS program, p.hadiah, p.status AS program_status, p.gambar_id, g.token AS gambar_token, p.tgl_kedaluwarsa,
            s.id AS sesi_id, s.nama AS sesi, s.tanggal, to_char(s.jam_mulai, 'HH24:MI') AS jam_mulai, to_char(s.jam_selesai, 'HH24:MI') AS jam_selesai,
            s.lokasi, s.warna, a.id AS anggota_id, a.kode_agt, a.nama, (a.aktif AND a.tgl_keluar IS NULL) AS anggota_aktif,
            to_char(k.ditukar_pada AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI') AS ditukar_pada, k.ditukar_oleh, k.diambil_oleh, k.di_luar_sesi
       FROM kupon k JOIN kupon_program p ON p.id = k.program_id JOIN anggota a ON a.id = k.anggota_id
-      LEFT JOIN kupon_sesi s ON s.id = k.sesi_id`;
+      LEFT JOIN kupon_sesi s ON s.id = k.sesi_id
+      LEFT JOIN pengumuman_gambar g ON g.id = p.gambar_id`;
 
 const tglTeks = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v));
 function keInfo(x: any): InfoKupon {
     return {
         id: Number(x.id), kode: x.kode, status: x.status, kedaluwarsa: !!x.kedaluwarsa, alasan: x.alasan, manual: !!x.manual,
         programId: Number(x.program_id), program: x.program, hadiah: x.hadiah, programStatus: x.program_status,
-        gambarId: x.gambar_id == null ? null : Number(x.gambar_id), tglKedaluwarsa: tglTeks(x.tgl_kedaluwarsa)!,
+        gambarId: x.gambar_id == null ? null : Number(x.gambar_id), gambarToken: x.gambar_token ?? null, tglKedaluwarsa: tglTeks(x.tgl_kedaluwarsa)!,
         sesiId: x.sesi_id == null ? null : Number(x.sesi_id), sesi: x.sesi, tanggal: tglTeks(x.tanggal), jamMulai: x.jam_mulai, jamSelesai: x.jam_selesai,
         lokasi: x.lokasi, warna: x.warna, anggotaId: Number(x.anggota_id), kodeAgt: x.kode_agt, nama: x.nama, anggotaAktif: !!x.anggota_aktif,
         ditukarPada: x.ditukar_pada, ditukarOleh: x.ditukar_oleh, diambilOleh: x.diambil_oleh, diLuarSesi: !!x.di_luar_sesi,
