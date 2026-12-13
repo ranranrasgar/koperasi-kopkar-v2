@@ -71,6 +71,12 @@ export function AksiProgram({ program, rekap, opsiStatus, izin }: { program: Isi
                     }}>Selesaikan</button>
                     <button type="button" className={`${tombol} text-red-600`} disabled={sibuk} onClick={batal}>Batalkan program</button>
                 </>}
+                {program.status === "batal" && izin.hapus && <button type="button" className={`${tombol} text-red-600`} disabled={sibuk} onClick={async () => {
+                    if (await tanyaYa(`Hapus program "${program.nama}" yang sudah dibatalkan beserta seluruh kupon dan riwayat penukarannya? Tidak bisa dikembalikan.`, { judul: "Hapus program" })) {
+                        const h = await hapusProgramAction(program.id)
+                        if (h?.ok) window.location.href = "/dashboard/kupon"; else setHasil(h)
+                    }
+                }}><Trash2 className="h-4 w-4" /> Hapus</button>}
             </div>
             <ModalForm open={ubah} onOpenChange={setUbah} lebar="sm:max-w-2xl" judul="Ubah program kupon">
                 {ubah && <FormProgram awal={program} opsiStatus={opsiStatus} onSelesai={(h) => { if (h) setHasil(h); setUbah(false) }} />}

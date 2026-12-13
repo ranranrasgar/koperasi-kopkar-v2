@@ -79,9 +79,11 @@ export async function simpanProgram(db: Db, i: IsianProgram, oleh: string): Prom
     return Number(r.rows[0].id);
 }
 
-/** Hapus program; hanya draf. Sesi dan kupon draf ikut terhapus (CASCADE). */
+/** Hapus program draf atau yang dibatalkan; sesi dan kupon ikut terhapus (CASCADE). Program terbit/selesai disimpan sebagai riwayat. */
 export async function hapusProgram(db: Db, id: number): Promise<void> {
-    await wajibDraf(db, id);
+    const st = await statusProgram(db, id, true);
+    if (st === 'terbit') throw new KuponSalah('Program sedang berjalan; batalkan dulu sebelum dihapus');
+    if (st === 'selesai') throw new KuponSalah('Program sudah selesai; riwayat penukarannya disimpan dan tidak bisa dihapus');
     await db.query('DELETE FROM kupon_program WHERE id = $1', [id]);
 }
 

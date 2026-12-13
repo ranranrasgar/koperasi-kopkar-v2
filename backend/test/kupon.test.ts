@@ -235,6 +235,9 @@ test('batalkan program: kupon aktif jadi batal, ditukar tetap; selesai dan hapus
         assert.ok(!batal.includes(kupon[0].id));
         assert.equal((await db.query('SELECT status FROM kupon WHERE id = $1', [kupon[0].id])).rows[0].status, 'ditukar');
         await assert.rejects(selesaikanProgram(db, id), KuponSalah);
+        await hapusProgram(db, id); // program batal boleh dihapus beserta kuponnya
+        assert.equal((await db.query('SELECT count(*)::int AS n FROM kupon WHERE program_id = $1', [id])).rows[0].n, 0);
+        assert.equal((await db.query('SELECT count(*)::int AS n FROM kupon_program WHERE id = $1', [id])).rows[0].n, 0);
     });
     await inTx(async (db) => {
         const { id } = await siapkan(db);
@@ -242,6 +245,7 @@ test('batalkan program: kupon aktif jadi batal, ditukar tetap; selesai dan hapus
         await terbitkan(db, id, 'uji');
         await selesaikanProgram(db, id);
         assert.equal((await db.query('SELECT status FROM kupon_program WHERE id = $1', [id])).rows[0].status, 'selesai');
+        await assert.rejects(hapusProgram(db, id), /selesai/); // riwayat program selesai disimpan
     });
 });
 

@@ -15,7 +15,7 @@ Kupon **tidak dicatat di pembukuan**. Biaya hadiah dibukukan sendiri lewat Jurna
 4. **Periksa daftar anggota**: centang anggota lalu **Geser ke** sesi lain bila perlu. Tombol hapus mengeluarkan anggota dengan alasan. **Tambah manual** menambah anggota aktif mana pun (tidak harus memenuhi syarat), dengan alasan.
 5. **Terbitkan**: semua kupon mendapat kode `KPN-XXXXXX`. Anggota menerima notifikasi (HP, aplikasi, email), dan kupon tampil di menu **Kupon saya** aplikasi anggota.
 
-Program draf bisa diubah, disaring ulang, atau dihapus. Saring ulang mengatur ulang geseran dan anggota yang dikeluarkan, tetapi tambahan manual tetap. Program yang sudah terbit tidak bisa dihapus.
+Program draf bisa diubah, disaring ulang, atau dihapus, langsung dari kolom **Aksi** di daftar program (ikon pensil dan tempat sampah) atau dari halaman program. Saring ulang mengatur ulang geseran dan anggota yang dikeluarkan, tetapi tambahan manual tetap. Program yang sudah terbit atau selesai tidak bisa diubah maupun dihapus (riwayat penukaran disimpan). Program yang **dibatalkan** boleh dihapus; seluruh kupon dan riwayat penukarannya ikut terhapus dan tidak bisa dikembalikan.
 
 ## Setelah terbit
 
