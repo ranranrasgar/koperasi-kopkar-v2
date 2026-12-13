@@ -11,9 +11,11 @@ Kupon **tidak dicatat di pembukuan**. Biaya hadiah dibukukan sendiri lewat Jurna
 
 1. **Program baru**: isi nama, hadiah, periode **tanggal cair pinjaman** (dari–sampai, termasuk kedua tanggal), dan tanggal kupon berlaku. Syarat tambahan opsional: sumber pinjaman (Koperasi, Bank / pihak lain, KPR), plafon minimal per pinjaman, dan status anggota.
 2. **Tambah sesi**: tanggal, jam, lokasi, kuota, dan **warna kupon**. Warna ini menjadi warna kupon di HP anggota.
-3. **Saring & Bagi**: sistem mencari anggota aktif yang punya pinjaman cair dalam periode (pinjaman yang pencairannya dibatalkan tidak dihitung). **Satu anggota mendapat satu kupon**, walau meminjam lebih dari sekali. Anggota diisikan ke sesi berurutan sampai kuota penuh, menurut urutan yang dipilih (nama, kode anggota, atau tanggal cair).
+3. **Saring & Bagi** (tombol di kartu program, paling atas halaman program): sistem mencari anggota aktif yang punya pinjaman cair dalam periode (pinjaman yang pencairannya dibatalkan tidak dihitung). **Satu anggota mendapat satu kupon**, walau meminjam lebih dari sekali. Anggota diisikan ke sesi berurutan sampai kuota penuh, menurut urutan yang dipilih (nama, kode anggota, atau tanggal cair).
 4. **Periksa daftar anggota**: centang anggota lalu **Geser ke** sesi lain bila perlu. Tombol hapus mengeluarkan anggota dengan alasan. **Tambah manual** menambah anggota aktif mana pun (tidak harus memenuhi syarat), dengan alasan.
 5. **Terbitkan**: semua kupon mendapat kode `KPN-XXXXXX`. Anggota menerima notifikasi (HP, aplikasi, email), dan kupon tampil di menu **Kupon saya** aplikasi anggota.
+
+Tips: hitung kebutuhan kuota dulu. Total kuota semua sesi sebaiknya sama atau lebih dari perkiraan jumlah anggota yang lolos, supaya semua anggota mendapat sesi pada Saring & Bagi pertama.
 
 Program draf bisa diubah, disaring ulang, atau dihapus, langsung dari kolom **Aksi** di daftar program (ikon pensil dan tempat sampah) atau dari halaman program. Saring ulang mengatur ulang geseran dan anggota yang dikeluarkan, tetapi tambahan manual tetap. Program yang sudah terbit atau selesai tidak bisa diubah maupun dihapus (riwayat penukaran disimpan). Program yang **dibatalkan** boleh dihapus; seluruh kupon dan riwayat penukarannya ikut terhapus dan tidak bisa dikembalikan.
 
@@ -42,3 +44,17 @@ Salah tekan? Pemegang izin *ubah* Tukar Kupon bisa **Batalkan penukaran** dengan
 ## Laporan
 
 Bagian **Laporan** di halaman program memuat rekap per sesi (kupon, ditukar, belum, di luar sesi) dan daftar kupon. Tersedia **Cetak** dan **Ekspor**. Cetak daftar sebelum hari penukaran sebagai cadangan bila sinyal di lokasi buruk.
+
+## Pertanyaan umum
+
+**Daftar Anggota penerima masih kosong.** Anggota belum disaring. Sistem tidak memilih anggota sendiri; klik **Saring & Bagi** di kartu program lalu **Ya**. Daftar terisi setelahnya. Bila tetap kosong, tidak ada anggota yang cocok: periksa periode tanggal cair, sumber pinjaman, plafon minimal, dan status anggota pada **Ubah program**.
+
+**Muncul "N anggota belum mendapat sesi".** Kuota semua sesi lebih kecil dari jumlah anggota yang lolos. **Terbitkan ditolak** sampai semua anggota mendapat sesi. Pilih salah satu:
+- naikkan kuota sesi (ikon pensil di sesi) atau **Tambah sesi**, lalu klik **Saring & Bagi** lagi; atau
+- centang anggota tanpa sesi di daftar lalu **Geser ke** sesi yang dipilih (geseran manual boleh melebihi kuota, ditandai merah).
+
+**Anggota yang seharusnya dapat tidak masuk daftar.** Penyebab umum: pinjamannya cair di luar periode, sumbernya tidak dicentang, plafonnya di bawah batas minimal, pencairannya dibatalkan, atau anggotanya sudah tidak aktif. Bila tetap ingin diberi kupon, pakai **Tambah manual** dengan alasan.
+
+**Mengubah program setelah terbit.** Program yang sudah terbit tidak bisa diubah. Jadwal, lokasi, dan kuota sesi masih bisa diubah; bila jadwal atau lokasi berubah, anggota di sesi itu otomatis diberi tahu.
+
+**Anggota belum menerima kupon.** Kupon baru dikirim ke anggota setelah **Terbitkan**. Program yang masih **Draf** belum terlihat di aplikasi anggota.
