@@ -1,7 +1,8 @@
 import { DaftarEdit } from "@/components/master/DaftarEdit"
 import type { FieldSpec } from "@/components/master/FormEdit"
 import { simpanKaryawanAction } from "@/app/actions/gaji"
-import { daftarKaryawan } from "@/lib/queries/gaji"
+import { AkunKaryawan } from "@/components/gaji/AkunKaryawan"
+import { alamatAplikasiKaryawan, daftarAkunKaryawan, daftarKaryawan } from "@/lib/queries/gaji"
 import { wajibIzin } from "@/lib/operator"
 import { STATUS_PTKP } from "@kopkar/backend/src/gaji/hitung.ts"
 
@@ -34,19 +35,22 @@ const FIELDS: FieldSpec[] = [
 /** Master karyawan koperasi untuk penggajian (bukan anggota berstatus Staff). */
 export default async function DataKaryawanPage() {
     await wajibIzin("/dashboard/kepegawaian/karyawan") // layout tidak dijalankan ulang pada navigasi antarhalaman
-    const baris = await daftarKaryawan()
+    const [baris, akun] = await Promise.all([daftarKaryawan(), daftarAkunKaryawan()])
     return (
-        <DaftarEdit title="Data Karyawan" description="Karyawan koperasi yang digaji koperasi. Jml. upah = UMK + tunjangan jabatan, dasar potongan alpa, lembur, dan BPJS."
-            kolom={[
-                { key: "kode", label: "Kode" }, { key: "nama", label: "Nama" }, { key: "jabatan", label: "Jabatan" }, { key: "status_kerja", label: "Status" },
-                { key: "akhir_kontrak", label: "Akhir kontrak" }, { key: "status_ptkp", label: "PTKP" },
-                { key: "umk", label: "UMK", align: "right", format: "rupiah" }, { key: "tunj_jabatan", label: "T. Jabatan", align: "right", format: "rupiah" },
-                { key: "jml_upah", label: "Jml. Upah", align: "right", format: "rupiah" }, { key: "aktif", label: "Aktif", align: "center", format: "ya" },
-            ]}
-            baris={baris}
-            fields={FIELDS}
-            fieldsBaru={[{ name: "kode", label: "Kode karyawan", required: true, hint: "Mis. K015. Tidak bisa diubah setelah disimpan.", tab: TAB.diri }]}
-            nilaiBaru={{ aktif: true, status_kerja: "Kontrak", status_ptkp: "TK/0", umk: baris.find((b) => b.aktif)?.umk ?? null }}
-            aksi={simpanKaryawanAction} />
+        <div className="space-y-6">
+            <DaftarEdit title="Data Karyawan" description="Karyawan koperasi yang digaji koperasi. Jml. upah = UMK + tunjangan jabatan, dasar potongan alpa, lembur, dan BPJS."
+                kolom={[
+                    { key: "kode", label: "Kode" }, { key: "nama", label: "Nama" }, { key: "jabatan", label: "Jabatan" }, { key: "status_kerja", label: "Status" },
+                    { key: "akhir_kontrak", label: "Akhir kontrak" }, { key: "status_ptkp", label: "PTKP" },
+                    { key: "umk", label: "UMK", align: "right", format: "rupiah" }, { key: "tunj_jabatan", label: "T. Jabatan", align: "right", format: "rupiah" },
+                    { key: "jml_upah", label: "Jml. Upah", align: "right", format: "rupiah" }, { key: "aktif", label: "Aktif", align: "center", format: "ya" },
+                ]}
+                baris={baris}
+                fields={FIELDS}
+                fieldsBaru={[{ name: "kode", label: "Kode karyawan", required: true, hint: "Mis. K015. Tidak bisa diubah setelah disimpan.", tab: TAB.diri }]}
+                nilaiBaru={{ aktif: true, status_kerja: "Kontrak", status_ptkp: "TK/0", umk: baris.find((b) => b.aktif)?.umk ?? null }}
+                aksi={simpanKaryawanAction} />
+            <AkunKaryawan baris={akun} alamat={alamatAplikasiKaryawan()} />
+        </div>
     )
 }

@@ -877,3 +877,16 @@ CREATE TABLE IF NOT EXISTS kupon (
 );
 CREATE INDEX IF NOT EXISTS ix_kupon_anggota ON kupon (anggota_id);
 CREATE INDEX IF NOT EXISTS ix_kupon_sesi ON kupon (sesi_id);
+
+-- Aplikasi karyawan koperasi (kry.kopkarmjsmattel.com, docs/superpowers/specs/2026-12-14-aplikasi-karyawan-design.md).
+-- Akun login karyawan, terpisah dari akun anggota (app_user). Username = karyawan.kode. Dibuat/direset admin di Data Karyawan.
+CREATE TABLE IF NOT EXISTS karyawan_akun (
+    karyawan_id bigint PRIMARY KEY REFERENCES karyawan(id) ON DELETE CASCADE,
+    password_hash varchar(200) NOT NULL,            -- scrypt$salt$hash
+    aktif boolean NOT NULL DEFAULT true,
+    wajib_ganti_password boolean NOT NULL DEFAULT true,
+    masuk_terakhir timestamptz,
+    dibuat_pada timestamptz NOT NULL DEFAULT now(),
+    diubah_pada timestamptz NOT NULL DEFAULT now(),
+    diubah_oleh varchar(50)
+);

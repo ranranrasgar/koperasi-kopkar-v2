@@ -4,8 +4,10 @@ import { ChevronLeft } from "lucide-react"
 import { namaKoperasi } from "@/lib/koperasi"
 
 /** Kerangka halaman di luar aplikasi (masuk, daftar, lupa password): logo, judul, isi. */
-export async function HalamanAuth({ judul, sub, kembali, children, kaki }: {
+export async function HalamanAuth({ judul, sub, kembali, children, kaki, aplikasi = "Aplikasi Anggota" }: {
     judul: string; sub?: string; kembali?: string; children: React.ReactNode; kaki?: React.ReactNode
+    /** Nama aplikasi di bawah nama koperasi (aplikasi karyawan memakai kerangka yang sama). */
+    aplikasi?: string
 }) {
     const nama = await namaKoperasi()
     return (
@@ -19,7 +21,7 @@ export async function HalamanAuth({ judul, sub, kembali, children, kaki }: {
                 <Image src="/logo.png" alt="" width={40} height={40} priority />
                 <div className="leading-tight">
                     <p className="text-sm font-semibold">{nama}</p>
-                    <p className="text-xs text-redup">Aplikasi Anggota</p>
+                    <p className="text-xs text-redup">{aplikasi}</p>
                 </div>
             </div>
             <div className="mt-10">

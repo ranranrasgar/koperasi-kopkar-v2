@@ -16,6 +16,7 @@ Internet ──> Nginx di host (HTTPS, certbot) ──┬─> 127.0.0.1:3100  co
 | --- | --- | --- |
 | `https://admin.kopkarmjsmattel.com` | Aplikasi admin | `admin` (port host 127.0.0.1:3100) |
 | `https://anggota.kopkarmjsmattel.com` | PWA anggota | `anggota` (127.0.0.1:3200) |
+| `https://kry.kopkarmjsmattel.com` | Aplikasi karyawan koperasi (kode dan container sama dengan PWA anggota; `anggota/src/proxy.ts` memilih halaman `app/kry` menurut host) | `anggota` (127.0.0.1:3200) |
 | `https://api.kopkarmjsmattel.com` | API aplikasi Android anggota (pengganti API PHP lama, `mobile-api/`) | `mobile` (127.0.0.1:8099) |
 | `https://kopkarmjsmattel.com` (+ `www`) | Landing page (HTML statis, folder `landing/`) | tidak ada: dilayani langsung oleh Nginx dari `/srv/kopkar/landing` |
 
@@ -252,6 +253,7 @@ Di pengelola DNS `kopkarmjsmattel.com`:
 | `@` | A | IP VPS |
 | `www` | CNAME | `kopkarmjsmattel.com` |
 | `anggota` | A | IP VPS |
+| `kry` | A | IP VPS |
 | `admin` | A | IP VPS |
 | `api` | A | IP VPS |
 
@@ -302,10 +304,10 @@ server {
     location ~* \.(png|ico)$ { expires 7d; }
 }
 
-# Aplikasi anggota
+# Aplikasi anggota dan aplikasi karyawan (kry.): satu container; header Host (wajib diteruskan) menentukan aplikasinya.
 server {
     listen 80;
-    server_name anggota.kopkarmjsmattel.com;
+    server_name anggota.kopkarmjsmattel.com kry.kopkarmjsmattel.com;
     client_max_body_size 8m;                 # foto profil maks. 5 MB
     location / {
         proxy_pass http://127.0.0.1:3200;
@@ -364,7 +366,7 @@ sudo nginx -t && sudo systemctl reload nginx
 Cookie sesi di produksi bertanda `secure`, jadi **login hanya tersimpan lewat HTTPS**. Membuka `http://...` membuat login seolah berhasil lalu kembali ke halaman login.
 
 ```bash
-sudo certbot --nginx -d kopkarmjsmattel.com -d www.kopkarmjsmattel.com -d anggota.kopkarmjsmattel.com -d admin.kopkarmjsmattel.com -d api.kopkarmjsmattel.com
+sudo certbot --nginx -d kopkarmjsmattel.com -d www.kopkarmjsmattel.com -d anggota.kopkarmjsmattel.com -d kry.kopkarmjsmattel.com -d admin.kopkarmjsmattel.com -d api.kopkarmjsmattel.com
 sudo certbot renew --dry-run
 ```
 
@@ -392,6 +394,7 @@ sudo ufw status
 - [ ] `https://admin.kopkarmjsmattel.com`: login operator, buka Dashboard, Daftar Anggota, Buku Simpanan, Daftar Pinjaman.
 - [ ] **Sistem & Pengaturan -> Mode Uji / Live** menunjukkan mode yang diinginkan (database dari kantor saat ini mode **Uji**; ubah ke Live hanya saat siap).
 - [ ] `https://anggota.kopkarmjsmattel.com`: login anggota uji; Beranda, Simpanan, Pinjaman tampil.
+- [ ] `https://kry.kopkarmjsmattel.com`: buat akun di admin (Kepegawaian -> Data Karyawan -> Akun Aplikasi Karyawan), masuk dengan kode karyawan, ganti password, Beranda tampil.
 - [ ] `https://kopkarmjsmattel.com` terbuka.
 - [ ] **Jalur B**: aplikasi Android lama masih bisa login.
 - [ ] **Backup & Restore -> Buat cadangan sekarang** berhasil; folder baru muncul di `/var/backups/kopkar` di host.
@@ -437,6 +440,15 @@ docker image prune -f                      # buang image lama supaya disk tidak 
 ```
 
 Database (container `db` dan volumenya) tidak tersentuh oleh pembaruan aplikasi. Perubahan yang hanya di `docs/`, `landing/`, atau berkas `.md` tidak membuat image baru: cukup `git pull`.
+
+### Mengaktifkan aplikasi karyawan (`kry.`) pada VPS yang sudah berjalan (sekali saja)
+
+Aplikasi karyawan ikut di container `anggota`, jadi tidak perlu build atau container baru. Setelah pembaruan aplikasi di atas (yang menjalankan `anggota:pasang` untuk tabel `karyawan_akun`):
+
+1. DNS: tambahkan `kry` tipe A ke IP VPS; tunggu sampai `ping kry.kopkarmjsmattel.com` menunjukkan IP VPS.
+2. Nginx: tambahkan `kry.kopkarmjsmattel.com` di `server_name` blok aplikasi anggota (lihat langkah 8), lalu `sudo nginx -t && sudo systemctl reload nginx`.
+3. HTTPS: `sudo certbot --nginx -d kry.kopkarmjsmattel.com` (cookie sesi hanya tersimpan lewat HTTPS).
+4. Uji: lihat butir `kry.` di langkah 11.
 
 **Kembali ke versi sebelumnya**: isi `KOPKAR_IMAGE=ghcr.io/ranranrasgar/koperasi-kopkar-v2:<commit-lama>` di `.env` (daftar tag: GitHub -> repo -> Packages), lalu `docker compose pull admin anggota mobile && docker compose up -d admin anggota mobile`. Hapus baris itu untuk kembali ke `latest`. Bila data ikut rusak, pulihkan cadangan sebelum pembaruan (langkah 14).
 
@@ -527,7 +539,7 @@ docker compose exec db psql -U kopkar -d postgres -c "DROP DATABASE IF EXISTS ko
 docker compose exec db psql -U kopkar -d postgres -c "CREATE DATABASE kopkar_uji;"
 docker compose exec -T db sh -c 'pg_dump -U kopkar kopkar_mjs_2000 | psql -U kopkar kopkar_uji'
 ```
-
+https://training.kopkarmjsmattel.com/ 
 ### 2. Nyalakan / Matikan Container Training
 
 ```bash

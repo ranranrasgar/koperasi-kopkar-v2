@@ -20,8 +20,17 @@ const nextConfig: NextConfig = {
                 { key: "X-Content-Type-Options", value: "nosniff" },
                 { key: "X-Frame-Options", value: "DENY" },
                 { key: "Referrer-Policy", value: "same-origin" },
-                { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
             ],
+        }, {
+            // Aplikasi anggota tidak memakai kamera, mikrofon, dan lokasi.
+            source: "/:path*",
+            missing: [{ type: "host", value: "kry\\..*" }],
+            headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }],
+        }, {
+            // Aplikasi karyawan (kry.): kamera untuk selfie absen dan foto survei, lokasi untuk radius absen.
+            source: "/:path*",
+            has: [{ type: "host", value: "kry\\..*" }],
+            headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" }],
         }, {
             // Service worker selalu diperiksa ulang ke server supaya pembaruan langsung berlaku.
             source: "/sw.js",
