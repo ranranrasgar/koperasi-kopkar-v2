@@ -38,3 +38,8 @@ Bila ada koreksi, tekan **Buka kembali**: periode kembali draf, perbaiki datanya
 Slip memakai kop koperasi dan berisi data karyawan, pendapatan, potongan, perhitungan PPh 21, upah bersih, serta kolom tanda tangan Bendahara, Ketua Umum, dan karyawan. Satu slip satu halaman, kertas A4 lanskap. Izinkan pop-up browser bila jendela cetak tidak muncul.
 
 > Masa Desember (PPh 21 setahun Pasal 17) dan jurnal beban gaji belum dibuat otomatis; catat lewat Jurnal Umum.
+
+## Slip di aplikasi karyawan
+
+Karyawan yang punya akun aplikasi karyawan (**kry.kopkarmjsmattel.com**) melihat sendiri gajinya di menu **Gaji & lembur**: daftar periode, lalu rincian per periode. Slip (pendapatan, potongan, PPh 21, gaji bersih, rekening tujuan) **hanya tampil setelah periode difinalkan**. Selama periode masih draf, karyawan hanya melihat kehadiran dan lembur yang sudah dicatat, dengan keterangan "Sedang dihitung". Bila periode dibuka kembali, slipnya hilang lagi dari aplikasi sampai difinalkan ulang.
+

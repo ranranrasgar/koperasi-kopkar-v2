@@ -1,5 +1,6 @@
 import type { Db } from '../db.ts';
 import { jamBobot, jamLembur, KODE_HADIR, rentangPeriode, type KodeHadir } from './hitung.ts';
+import { isiCutiDisetujui } from '../karyawan/cuti.ts';
 import { bacaPengaturanGaji } from './pengaturan.ts';
 
 // Periode gaji dan kehadiran harian karyawan koperasi (docs/prd-penggajian.md Tahap 2).
@@ -51,11 +52,12 @@ export async function aturHadir(db: Q, i: { periodeId: string | number; karyawan
 }
 
 /**
- * Isi hari yang masih kosong: hari dengan catatan absen (aplikasi karyawan: selfie atau QR karyawan) menjadi ATN; bila `pola`, hari kerja lain ATN dan hari istirahat RD
+ * Isi hari yang masih kosong: cuti/izin yang disetujui (aplikasi karyawan) mengisi kodenya; hari dengan catatan absen (aplikasi karyawan: selfie atau QR karyawan) menjadi ATN; bila `pola`, hari kerja lain ATN dan hari istirahat RD
  * (Minggu, ditambah Sabtu bila 5 hari kerja seminggu). Isian yang sudah ada tidak ditimpa. `karyawanId` kosong = semua karyawan aktif.
  */
-export async function isiHadirKosong(db: Q, i: { periodeId: string | number; karyawanId?: string | number | null; pola: boolean }): Promise<{ qr: number; pola: number }> {
+export async function isiHadirKosong(db: Q, i: { periodeId: string | number; karyawanId?: string | number | null; pola: boolean }): Promise<{ cuti: number; qr: number; pola: number }> {
     const p = await periodeDraf(db, i.periodeId);
+    const cuti = await isiCutiDisetujui(db, p, i.karyawanId);
     const saring = i.karyawanId ? 'AND k.id = $4' : '';
     const arg = [p.id, p.dari, p.sampai, ...(i.karyawanId ? [i.karyawanId] : [])];
     const qr = (await db.query(
@@ -73,7 +75,7 @@ export async function isiHadirKosong(db: Q, i: { periodeId: string | number; kar
               WHERE k.aktif AND (k.tgl_masuk IS NULL OR k.tgl_masuk <= d::date) ${saring}
              ON CONFLICT DO NOTHING`, arg)).rowCount ?? 0;
     }
-    return { qr, pola };
+    return { cuti, qr, pola };
 }
 
 export interface BarisHadir { karyawan_id: string; kode: string; nama: string; jabatan: string | null; tertaut: boolean; hari: Record<string, KodeHadir>; jumlah: Partial<Record<KodeHadir, number>> }

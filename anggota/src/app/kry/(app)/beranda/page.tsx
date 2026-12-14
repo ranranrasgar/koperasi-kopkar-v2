@@ -11,12 +11,12 @@ import { wajibKaryawan } from "@/lib/karyawan"
 
 export const metadata: Metadata = { title: "Beranda" }
 
-/** Menu aplikasi karyawan. Yang belum ada (Fase 3-5 di docs/superpowers/specs/2026-12-14-aplikasi-karyawan-design.md) tampil "Segera". */
+/** Menu aplikasi karyawan. Menu tanpa href tampil "Segera" (belum dibuat). */
 const MENU: { href?: string; label: string; ikon: LucideIcon; lencana?: "survei" }[] = [
     { href: "/absen", label: "Absen", ikon: Fingerprint },
     { href: "/riwayat", label: "Riwayat absen", ikon: CalendarCheck },
-    { label: "Cuti & izin", ikon: FileHeart },
-    { label: "Gaji & lembur", ikon: ReceiptText },
+    { href: "/cuti", label: "Cuti & izin", ikon: FileHeart },
+    { href: "/gaji", label: "Gaji & lembur", ikon: ReceiptText },
     { href: "/survei", label: "Tugas survei", ikon: MapPinned, lencana: "survei" },
 ]
 

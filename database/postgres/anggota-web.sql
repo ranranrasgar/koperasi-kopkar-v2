@@ -1023,3 +1023,31 @@ CREATE TABLE IF NOT EXISTS survei_berkas (
     uuid_klien uuid NOT NULL UNIQUE
 );
 CREATE INDEX IF NOT EXISTS ix_survei_berkas_tugas ON survei_berkas (tugas_id);
+
+-- Cuti dan izin karyawan dari aplikasi kry. (backend/src/karyawan/cuti.ts). Disetujui admin di Kepegawaian → Cuti Karyawan;
+-- kode diisi ke gaji_hadir untuk hari kerja dalam rentang (periode draf), atau saat Isi hari kosong bila periodenya belum dibuka.
+CREATE TABLE IF NOT EXISTS cuti_karyawan (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    karyawan_id bigint NOT NULL REFERENCES karyawan(id) ON DELETE CASCADE,
+    jenis varchar(3) NOT NULL CHECK (jenis IN ('ANN', 'MED', 'MAT', 'UNP')),
+    dari date NOT NULL,
+    sampai date NOT NULL,
+    hari_kerja integer NOT NULL,                       -- jumlah hari kerja dalam rentang saat diajukan
+    alasan varchar(500),
+    status varchar(9) NOT NULL DEFAULT 'menunggu' CHECK (status IN ('menunggu', 'disetujui', 'ditolak', 'batal')),
+    alasan_tolak varchar(500),
+    diajukan_pada timestamptz NOT NULL DEFAULT now(),
+    diputus_oleh varchar(50),
+    diputus_pada timestamptz,
+    CHECK (sampai >= dari)
+);
+CREATE INDEX IF NOT EXISTS ix_cuti_karyawan_karyawan ON cuti_karyawan (karyawan_id, dari DESC);
+CREATE INDEX IF NOT EXISTS ix_cuti_karyawan_status ON cuti_karyawan (status, diajukan_pada DESC);
+
+-- Surat dokter (wajib untuk sakit/MED) atau lampiran lain; satu berkas per pengajuan (media, ikut cadangan media).
+CREATE TABLE IF NOT EXISTS cuti_karyawan_lampiran (
+    cuti_id bigint PRIMARY KEY REFERENCES cuti_karyawan(id) ON DELETE CASCADE,
+    isi bytea NOT NULL,
+    mime varchar(30) NOT NULL,
+    dibuat_pada timestamptz NOT NULL DEFAULT now()
+);

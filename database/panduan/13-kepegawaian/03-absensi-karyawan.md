@@ -25,7 +25,7 @@ Pilih kode di kotak tanggal; isian langsung tersimpan. Pilih **-** untuk mengoso
 
 ## Isi hari kosong
 
-**Isi hari kosong (semua)** atau ikon tongkat di ujung baris karyawan mengisi hari yang masih kosong: hari yang punya absen dari aplikasi karyawan (selfie atau QR karyawan) menjadi ATN, hari kerja lain ATN, dan hari istirahat RD (Minggu; Sabtu juga bila Pengaturan Gaji 5 hari kerja). Isian yang sudah ada tidak berubah, jadi isi dulu ABS, cuti, atau sakit, lalu tekan tombol ini, lalu perbaiki hari libur bergilir bila ada.
+**Isi hari kosong (semua)** atau ikon tongkat di ujung baris karyawan mengisi hari yang masih kosong: cuti/izin yang disetujui di Cuti Karyawan mengisi kodenya (ANN, MED, MAT, UNP), hari yang punya absen dari aplikasi karyawan (selfie atau QR karyawan) menjadi ATN, hari kerja lain ATN, dan hari istirahat RD (Minggu; Sabtu juga bila Pengaturan Gaji 5 hari kerja). Isian yang sudah ada tidak berubah, jadi isi dulu ABS, cuti, atau sakit, lalu tekan tombol ini, lalu perbaiki hari libur bergilir bila ada.
 
 ## Absen dari aplikasi karyawan
 

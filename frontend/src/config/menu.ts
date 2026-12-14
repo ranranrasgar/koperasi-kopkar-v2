@@ -65,6 +65,11 @@ export const allGroups: MenuGroup[] = [
                 href: "/dashboard/attendance"
             },
             {
+                label: "Cuti Karyawan",
+                icon: "event_busy",
+                href: "/dashboard/kepegawaian/cuti"
+            },
+            {
                 label: "Lembur Karyawan",
                 icon: "more_time",
                 href: "/dashboard/kepegawaian/lembur"

@@ -97,6 +97,8 @@ export const MENU = {
     pengaturanGaji: "Pengaturan Gaji (web)",
     // Khusus web; tugas survei agunan ke karyawan (aplikasi kry.), tinjau hasil, dan master jenis berkas survei.
     penugasanSurvei: "Penugasan Survei (web)",
+    // Khusus web; persetujuan cuti/izin yang diajukan karyawan dari aplikasi kry. (aksi ubah = setujui, tolak, batalkan).
+    cutiKaryawan: "Cuti Karyawan (web)",
     lemburKaryawan: "Lembur Karyawan (web)",
     penggajian: "Penggajian (web)",
     pengajuanSukarela: "Pengajuan Pencairan Sukarela (web)",
@@ -220,6 +222,7 @@ export const AKSES_HALAMAN: Record<string, string[]> = {
     "/dashboard/kepegawaian/karyawan": [MENU.dataKaryawan],
     "/dashboard/kepegawaian/pengaturan": [MENU.pengaturanGaji],
     "/dashboard/kepegawaian/survei": [MENU.penugasanSurvei],
+    "/dashboard/kepegawaian/cuti": [MENU.cutiKaryawan],
     "/dashboard/kepegawaian/survei/[id]": [MENU.penugasanSurvei],
     "/dashboard/kepegawaian/lembur": [MENU.lemburKaryawan],
     "/dashboard/kepegawaian/penggajian": [MENU.penggajian],
@@ -265,7 +268,7 @@ export const AKSI_IZIN: Record<string, readonly AksiIzin[]> = {
     [MENU.titipan]: ["tambah", "hapus"], [MENU.jurnalUmum]: SEMUA, [MENU.jurnalPenyesuaian]: SEMUA, [MENU.bankBook]: SEMUA,
     [MENU.generatePotongan]: ["tambah", "ubah"], [MENU.unitUsaha]: ["tambah", "ubah"], [MENU.produkKantin]: ["tambah", "ubah"],
     [MENU.kasirKantin]: TAMBAH, [MENU.stokKantin]: ["tambah", "hapus"], [MENU.penjualanKantin]: ["hapus"], [MENU.penyelesaianTenant]: ["tambah", "hapus"], [MENU.dataKaryawan]: ["tambah", "ubah"], [MENU.pengaturanGaji]: UBAH, [MENU.lemburKaryawan]: ["tambah", "hapus"], [MENU.penggajian]: SEMUA, [MENU.tutupBuku]: TAMBAH, [MENU.hitungShu]: TAMBAH, [MENU.shu]: ["tambah", "hapus"],
-    [MENU.programKupon]: SEMUA, [MENU.tukarKupon]: UBAH, [MENU.penugasanSurvei]: SEMUA,
+    [MENU.programKupon]: SEMUA, [MENU.tukarKupon]: UBAH, [MENU.penugasanSurvei]: SEMUA, [MENU.cutiKaryawan]: UBAH,
 }
 
 /**

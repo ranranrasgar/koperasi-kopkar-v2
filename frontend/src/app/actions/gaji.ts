@@ -116,11 +116,11 @@ export async function aturHadirAction(periodeId: number, karyawanId: number, tan
     return simpan(MENU.absensi, ABSEN, "tambah", (db) => aturHadir(db, { periodeId, karyawanId, tanggal, kode: kode || null }))
 }
 
-/** Isi hari kosong: dari pindai QR, dan bila `pola` hari kerja ATN / hari istirahat RD. Isian yang sudah ada tidak ditimpa. */
+/** Isi hari kosong: dari cuti disetujui dan absen aplikasi karyawan, dan bila `pola` hari kerja ATN / hari istirahat RD. Isian yang sudah ada tidak ditimpa. */
 export async function isiHadirKosongAction(periodeId: number, karyawanId: number | null, pola: boolean): Promise<HasilSimpan> {
     return simpan(MENU.absensi, ABSEN, "tambah", async (db) => {
         const r = await isiHadirKosong(db, { periodeId, karyawanId, pola })
-        return `${r.qr} hari terisi dari pindai QR${pola ? `, ${r.pola} hari terisi pola hari kerja/istirahat` : ""}`
+        return `${r.cuti ? `${r.cuti} hari terisi dari cuti/izin disetujui, ` : ""}${r.qr} hari terisi dari absen aplikasi karyawan${pola ? `, ${r.pola} hari terisi pola hari kerja/istirahat` : ""}`
     })
 }
 
