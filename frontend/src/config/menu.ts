@@ -78,6 +78,11 @@ export const allGroups: MenuGroup[] = [
                 label: "Pengaturan Gaji",
                 icon: "tune",
                 href: "/dashboard/kepegawaian/pengaturan"
+            },
+            {
+                label: "Penugasan Survei",
+                icon: "travel_explore",
+                href: "/dashboard/kepegawaian/survei"
             }
         ]
     },

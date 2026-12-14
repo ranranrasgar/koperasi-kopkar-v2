@@ -960,3 +960,66 @@ SELECT k.id, s.tanggal, s.masuk, 'qr', s.pulang, CASE WHEN s.pulang IS NULL THEN
   FROM absensi_staff s JOIN karyawan k ON k.anggota_id = s.anggota_id AND k.aktif
 ON CONFLICT (karyawan_id, tanggal) DO NOTHING;
 DELETE FROM absensi_staff s USING karyawan k WHERE k.anggota_id = s.anggota_id AND k.aktif;
+
+-- Survei lapangan agunan oleh karyawan koperasi (aplikasi kry., docs/superpowers/specs/2026-12-14-aplikasi-karyawan-design.md).
+-- Logika di backend/src/karyawan/survei.ts. Master jenis berkas diatur admin di Penugasan Survei.
+CREATE TABLE IF NOT EXISTS survei_jenis_berkas (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nama varchar(80) NOT NULL,
+    tipe varchar(8) NOT NULL DEFAULT 'foto' CHECK (tipe IN ('foto', 'dokumen')),
+    wajib_bawaan boolean NOT NULL DEFAULT true,
+    urut integer NOT NULL DEFAULT 0,
+    aktif boolean NOT NULL DEFAULT true
+);
+INSERT INTO survei_jenis_berkas (nama, tipe, wajib_bawaan, urut)
+SELECT v.nama, v.tipe, v.wajib, v.urut
+  FROM (VALUES ('Foto tampak depan', 'foto', true, 1), ('Foto bagian dalam', 'foto', true, 2), ('Foto akses jalan', 'foto', true, 3),
+               ('Foto sertifikat asli', 'dokumen', true, 4), ('Foto PBB terakhir', 'dokumen', false, 5)) AS v(nama, tipe, wajib, urut)
+ WHERE NOT EXISTS (SELECT 1 FROM survei_jenis_berkas);
+
+-- Satu tugas survei untuk satu pengajuan beragunan. Hanya satu tugas yang belum selesai/batal per pengajuan.
+CREATE TABLE IF NOT EXISTS survei_tugas (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    pengajuan_id bigint NOT NULL REFERENCES pengajuan_pinjaman(id) ON DELETE CASCADE,
+    karyawan_id bigint NOT NULL REFERENCES karyawan(id) ON DELETE RESTRICT,
+    status varchar(12) NOT NULL DEFAULT 'ditugaskan'
+        CHECK (status IN ('ditugaskan', 'dikerjakan', 'dikirim', 'diterima', 'dikembalikan', 'batal')),
+    batas_waktu date,
+    catatan_admin text,
+    ditugaskan_oleh varchar(50) NOT NULL,
+    ditugaskan_pada timestamptz NOT NULL DEFAULT now(),
+    taksiran_nilai numeric(20,4),
+    taksiran_dasar text,                              -- alasan / pembanding harga
+    kondisi text,                                     -- kondisi bangunan, lingkungan, akses
+    kunjungan_lat numeric(9,6),
+    kunjungan_lng numeric(9,6),
+    dikirim_pada timestamptz,
+    catatan_tinjau text,
+    ditinjau_oleh varchar(50),
+    ditinjau_pada timestamptz,
+    nilai_diterima numeric(20,4)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_survei_tugas_aktif ON survei_tugas (pengajuan_id) WHERE status NOT IN ('diterima', 'batal');
+CREATE INDEX IF NOT EXISTS ix_survei_tugas_karyawan ON survei_tugas (karyawan_id, status);
+
+-- Berkas yang diminta untuk satu tugas (disalin dari master saat ditugaskan).
+CREATE TABLE IF NOT EXISTS survei_tugas_berkas (
+    tugas_id bigint NOT NULL REFERENCES survei_tugas(id) ON DELETE CASCADE,
+    jenis_berkas_id bigint NOT NULL REFERENCES survei_jenis_berkas(id) ON DELETE RESTRICT,
+    wajib boolean NOT NULL DEFAULT true,
+    PRIMARY KEY (tugas_id, jenis_berkas_id)
+);
+
+-- Foto/dokumen hasil survei (media, ikut cadangan media). uuid_klien: unggah ulang dari HP tidak membuat dobel.
+CREATE TABLE IF NOT EXISTS survei_berkas (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    tugas_id bigint NOT NULL REFERENCES survei_tugas(id) ON DELETE CASCADE,
+    jenis_berkas_id bigint NOT NULL REFERENCES survei_jenis_berkas(id) ON DELETE RESTRICT,
+    isi bytea NOT NULL,
+    mime varchar(30) NOT NULL,
+    lat numeric(9,6),
+    lng numeric(9,6),
+    diambil_pada timestamptz NOT NULL DEFAULT now(),
+    uuid_klien uuid NOT NULL UNIQUE
+);
+CREATE INDEX IF NOT EXISTS ix_survei_berkas_tugas ON survei_berkas (tugas_id);

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Camera, CircleCheckBig, LoaderCircle, MapPin, TriangleAlert } from "lucide-react"
-import { absenSelfieAction, type HasilAbsen } from "../aksi"
+import { absenSelfieAction, type HasilAbsen } from "../../aksi"
 
 type Posisi = { lat: number; lng: number; akurasi: number }
 

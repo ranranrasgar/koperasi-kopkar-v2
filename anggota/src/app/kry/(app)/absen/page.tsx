@@ -4,7 +4,7 @@ import { TombolQr } from "@/components/TombolQr"
 import { Baris, Kartu, Kepala } from "@/components/ui"
 import { pool } from "@/lib/db"
 import { wajibKaryawan } from "@/lib/karyawan"
-import { buatQrKaryawanAction } from "../aksi"
+import { buatQrKaryawanAction } from "../../aksi"
 import { AbsenSelfie } from "./AbsenSelfie"
 
 export const metadata: Metadata = { title: "Absen" }
@@ -15,8 +15,8 @@ export default async function AbsenPage() {
     const [hari, atur] = await Promise.all([absenHariIni(pool, k.id), bacaPengaturanAbsen(pool)])
     const label = !hari ? "Absen masuk" : !hari.pulang ? "Absen pulang" : null
     return (
-        <main className="mx-auto w-full max-w-md px-5 pb-10">
-            <Kepala judul="Absen" sub={`Jam masuk ${atur.jamMasuk}`} kembali="/beranda" />
+        <main className="px-5">
+            <Kepala judul="Absen" sub={`Jam masuk ${atur.jamMasuk}, toleransi ${atur.toleransiMenit} menit`} />
             <Kartu className="px-5">
                 <dl className="divide-y divide-garis">
                     <Baris label="Masuk hari ini" nilai={hari ? `${hari.masuk}${hari.telat_menit ? ` (telat ${hari.telat_menit} menit)` : ""}` : "Belum"} />

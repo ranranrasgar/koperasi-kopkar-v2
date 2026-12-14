@@ -172,6 +172,16 @@ export async function absenHariIni(db: Pemanggil, karyawanId: number) {
            FROM absensi_karyawan WHERE karyawan_id = $1 AND tanggal = ${HARI}`, [karyawanId])).rows[0] ?? null;
 }
 
+/** Absen karyawan bulan berjalan (zona Jakarta), terbaru dulu, untuk beranda dan riwayat aplikasi karyawan. */
+export async function absenBulanIni(db: Pemanggil, karyawanId: number) {
+    return (await db.query<{ tanggal: string; masuk: string; pulang: string | null; telat_menit: number; masuk_sumber: string }>(
+        `SELECT to_char(tanggal, 'YYYY-MM-DD') AS tanggal, to_char(masuk ${JKT}, 'HH24:MI') AS masuk,
+                to_char(pulang ${JKT}, 'HH24:MI') AS pulang, telat_menit, masuk_sumber
+           FROM absensi_karyawan
+          WHERE karyawan_id = $1 AND tanggal >= date_trunc('month', ${HARI})::date
+          ORDER BY tanggal DESC`, [karyawanId])).rows;
+}
+
 // ---------- QR karyawan (dipindai di admin) ----------
 
 /** QR absen karyawan, berlaku 5 menit. Hanya berisi token acak. */

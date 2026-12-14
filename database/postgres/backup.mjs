@@ -29,7 +29,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const akarRepo = path.join(here, '../..');
 
 /** Tabel yang isinya media biner besar; dicadangkan terpisah dari data (lihat anggota-web.sql). */
-const TABEL_MEDIA = ['app_user_foto', 'pengumuman_gambar', 'absensi_karyawan_foto'];
+const TABEL_MEDIA = ['app_user_foto', 'pengumuman_gambar', 'absensi_karyawan_foto', 'survei_berkas'];
 
 const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s]`, ...a);
