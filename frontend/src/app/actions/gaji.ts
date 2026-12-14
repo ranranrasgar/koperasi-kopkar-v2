@@ -8,6 +8,7 @@ import { MENU, type AksiIzin } from "@/config/akses"
 import type { Db } from "@kopkar/backend/src/db.ts"
 import { STATUS_PTKP } from "@kopkar/backend/src/gaji/hitung.ts"
 import { simpanPengaturanGaji } from "@kopkar/backend/src/gaji/pengaturan.ts"
+import { GalatAbsenKaryawan, simpanLokasi, simpanPengaturanAbsen } from "@kopkar/backend/src/karyawan/absensi.ts"
 import { bukaKembaliPeriode, finalkanPeriode, simpanIsianSlip } from "@kopkar/backend/src/gaji/penggajian.ts"
 import { aturHadir, bukaPeriode, GalatGaji, hapusLembur, isiHadirKosong, simpanLembur } from "@kopkar/backend/src/gaji/periode.ts"
 import type { HasilSimpan } from "@/app/actions/master"
@@ -25,7 +26,7 @@ async function simpan(menu: string, path: string, aksi: AksiIzin, fn: (db: Db, o
         revalidatePath(path)
         return { ok: true, pesan }
     } catch (e) {
-        if (!(e instanceof Salah) && !(e instanceof GalatSesi) && !(e instanceof GalatGaji)) console.error("simpan penggajian gagal:", e)
+        if (!(e instanceof Salah) && !(e instanceof GalatSesi) && !(e instanceof GalatGaji) && !(e instanceof GalatAbsenKaryawan)) console.error("simpan penggajian gagal:", e)
         return { ok: false, error: e instanceof Error ? e.message : "Gagal menyimpan" }
     }
 }
@@ -162,4 +163,20 @@ export async function finalkanPeriodeAction(periodeId: number): Promise<HasilSim
 
 export async function bukaKembaliPeriodeAction(periodeId: number): Promise<HasilSimpan> {
     return simpan(MENU.penggajian, GAJI, "hapus", (db) => bukaKembaliPeriode(db, periodeId))
+}
+
+/** Jam masuk, toleransi telat, akurasi lokasi, dan lama simpan foto untuk absen aplikasi karyawan. */
+export async function simpanPengaturanAbsenAction(_: HasilSimpan, f: FormData): Promise<HasilSimpan> {
+    return simpan(MENU.pengaturanGaji, "/dashboard/kepegawaian/pengaturan", "ubah", async (db, opr) => {
+        await simpanPengaturanAbsen(db, Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)])), opr)
+        return "Pengaturan absensi disimpan"
+    })
+}
+
+/** Tambah atau ubah lokasi kantor tempat absen (titik dan radius). */
+export async function simpanLokasiAbsenAction(_: HasilSimpan, f: FormData): Promise<HasilSimpan> {
+    return simpan(MENU.pengaturanGaji, "/dashboard/kepegawaian/pengaturan", "ubah", (db, opr) => simpanLokasi(db, {
+        id: Number(f.get("id") || 0) || undefined, nama: String(f.get("nama") ?? ""), lat: String(f.get("lat") ?? ""), lng: String(f.get("lng") ?? ""),
+        radius: String(f.get("radius_m") ?? ""), aktif: f.get("aktif") === "on",
+    }, opr))
 }

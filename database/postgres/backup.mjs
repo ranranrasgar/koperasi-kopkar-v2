@@ -7,7 +7,7 @@
 //
 // Isi folder cadangan (kopkar-<db>-<tanggal>-<jam>/):
 //   data.dump(.001, .002, ...)   pg_dump format custom (terkompresi): skema semua tabel + data, KECUALI isi tabel media
-//   media.dump(.001, ...)        isi tabel media saja (foto profil, gambar pengumuman); bisa sangat besar
+//   media.dump(.001, ...)        isi tabel media saja (foto profil, gambar pengumuman, selfie absen karyawan); bisa sangat besar
 //   manifest.json                versi PostgreSQL, commit aplikasi, jumlah baris per tabel, ukuran dan SHA-256 tiap potongan
 //
 // Semua media aplikasi (foto anggota, gambar himbauan/promo/notifikasi, logo) disimpan di database, jadi cadangan ini
@@ -29,7 +29,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const akarRepo = path.join(here, '../..');
 
 /** Tabel yang isinya media biner besar; dicadangkan terpisah dari data (lihat anggota-web.sql). */
-const TABEL_MEDIA = ['app_user_foto', 'pengumuman_gambar'];
+const TABEL_MEDIA = ['app_user_foto', 'pengumuman_gambar', 'absensi_karyawan_foto'];
 
 const t0 = Date.now();
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(4)}s]`, ...a);

@@ -15,6 +15,10 @@ export const OPSI_COOKIE_KARYAWAN = {
     maxAge: LAMA_DETIK,
 }
 
+/** Penanda acak HP karyawan (bukan sesi): HP pertama yang dipakai absen menjadi HP terdaftar. Tidak dihapus saat keluar. */
+export const COOKIE_PERANGKAT = process.env.KOPKAR_SERVER_UJI ? "kopkar_perangkat_uji" : "kopkar_perangkat"
+export const OPSI_COOKIE_PERANGKAT = { ...OPSI_COOKIE_KARYAWAN, maxAge: 5 * 365 * 24 * 60 * 60 }
+
 /** k = karyawan.id, pv = sidik password_hash saat masuk (ganti password membatalkan sesi di HP lain). */
 export const buatSesiKaryawan = (karyawanId: number, passwordHash: string) =>
     buatToken("kry", { k: String(karyawanId), pv: sidikPassword(passwordHash) }, LAMA_DETIK)

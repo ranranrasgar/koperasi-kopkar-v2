@@ -2,8 +2,8 @@
 
 import { useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { KeyRound, Loader2, Power } from "lucide-react"
-import { aturAkunKaryawanAction, passwordSementaraKaryawanAction } from "@/app/actions/karyawan-akun"
+import { KeyRound, Loader2, Power, Smartphone } from "lucide-react"
+import { aturAkunKaryawanAction, lepasPerangkatKaryawanAction, passwordSementaraKaryawanAction } from "@/app/actions/karyawan-akun"
 import { FormCard } from "@/components/transaksi/common"
 import { beriTahu, tanyaYa } from "@/components/ui/Tanya"
 import type { BarisAkunKaryawan } from "@/lib/queries/gaji"
@@ -37,9 +37,18 @@ ${h.passwordSementara}`, { judul: "Password sementara", ok: true })
         })
     }
 
+    const lepasHp = async (b: BarisAkunKaryawan) => {
+        if (!(await tanyaYa(`Lepas HP terdaftar ${b.kode} ${b.nama} (mis. ganti HP)? HP yang dipakai absen berikutnya menjadi HP terdaftar.`))) return
+        mulai(async () => {
+            const h = await lepasPerangkatKaryawanAction(b.id)
+            void beriTahu(h.ok ? h.pesan : h.error, { ok: h.ok })
+            router.refresh()
+        })
+    }
+
     return (
         <FormCard title="Akun Aplikasi Karyawan"
-            description={`Login aplikasi karyawan${alamat ? ` (${alamat})` : ""} memakai kode karyawan. Akun terpisah dari akun anggota. Karyawan nonaktif tidak bisa masuk.`}>
+            description={`Login aplikasi karyawan${alamat ? ` (${alamat})` : ""} memakai kode karyawan. Akun terpisah dari akun anggota. Karyawan nonaktif tidak bisa masuk. HP pertama yang dipakai absen menjadi HP terdaftar; absen dari HP lain ditandai untuk ditinjau.`}>
             {baris === null ? (
                 <p className="text-sm text-amber-700">Tabel akun karyawan belum dipasang. Jalankan <code>npm run anggota:pasang</code> di server.</p>
             ) : (
@@ -48,7 +57,7 @@ ${h.passwordSementara}`, { judul: "Password sementara", ok: true })
                         <thead className="bg-muted text-muted-foreground text-xs">
                             <tr>
                                 <th className="px-3 py-2 text-left">Kode</th><th className="px-3 py-2 text-left">Nama</th>
-                                <th className="px-3 py-2 text-left">Status akun</th><th className="px-3 py-2 text-left">Masuk terakhir</th>
+                                <th className="px-3 py-2 text-left">Status akun</th><th className="px-3 py-2 text-left">Masuk terakhir</th><th className="px-3 py-2 text-left">HP terdaftar</th>
                                 <th className="px-3 py-2"></th>
                             </tr>
                         </thead>
@@ -64,6 +73,7 @@ ${h.passwordSementara}`, { judul: "Password sementara", ok: true })
                                             : <span className="text-green-700">Aktif</span>}
                                     </td>
                                     <td className="px-3 py-2">{b.masuk_terakhir ?? "-"}</td>
+                                    <td className="px-3 py-2">{b.hp_terdaftar ? `Sejak ${b.hp_terdaftar}` : "-"}</td>
                                     <td className="px-3 py-2 text-right whitespace-nowrap">
                                         <button type="button" disabled={sibuk} onClick={() => passwordSementara(b)}
                                             className="inline-flex items-center gap-1 rounded px-2 py-1 hover:bg-muted disabled:opacity-50"
@@ -77,10 +87,16 @@ ${h.passwordSementara}`, { judul: "Password sementara", ok: true })
                                                 <Power className="h-4 w-4" />{b.akun_aktif ? "Nonaktifkan" : "Aktifkan"}
                                             </button>
                                         )}
+                                        {b.hp_terdaftar && (
+                                            <button type="button" disabled={sibuk} onClick={() => lepasHp(b)}
+                                                className="ml-1 inline-flex items-center gap-1 rounded px-2 py-1 hover:bg-muted disabled:opacity-50">
+                                                <Smartphone className="h-4 w-4" />Lepas HP
+                                            </button>
+                                        )}
                                     </td>
                                 </tr>
                             ))}
-                            {!baris.length && <tr><td colSpan={5} className="px-3 py-4 text-center text-muted-foreground">Belum ada karyawan aktif.</td></tr>}
+                            {!baris.length && <tr><td colSpan={6} className="px-3 py-4 text-center text-muted-foreground">Belum ada karyawan aktif.</td></tr>}
                         </tbody>
                     </table>
                 </div>

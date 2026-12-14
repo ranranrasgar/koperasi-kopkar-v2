@@ -21,16 +21,20 @@ export const ringkasTer = () => query<{ kategori: string; baris: number; batas_k
 /** Akun aplikasi karyawan (kry.) per karyawan aktif; null bila tabel karyawan_akun belum dipasang (npm run anggota:pasang). */
 export type BarisAkunKaryawan = {
     id: number; kode: string; nama: string; punya_akun: boolean; akun_aktif: boolean | null; wajib_ganti_password: boolean | null; masuk_terakhir: string | null
+    /** Waktu HP terdaftar (HP pertama yang dipakai absen); null bila belum ada. */
+    hp_terdaftar: string | null
 }
 export async function daftarAkunKaryawan(): Promise<BarisAkunKaryawan[] | null> {
     try {
         return await query<BarisAkunKaryawan>(
             `SELECT k.id, k.kode, k.nama, a.karyawan_id IS NOT NULL punya_akun, a.aktif akun_aktif, a.wajib_ganti_password,
-                    to_char(a.masuk_terakhir AT TIME ZONE 'Asia/Jakarta', 'DD-MM-YYYY HH24:MI') masuk_terakhir
+                    to_char(a.masuk_terakhir AT TIME ZONE 'Asia/Jakarta', 'DD-MM-YYYY HH24:MI') masuk_terakhir,
+                    to_char(a.perangkat_pada AT TIME ZONE 'Asia/Jakarta', 'DD-MM-YYYY HH24:MI') hp_terdaftar
                FROM karyawan k LEFT JOIN karyawan_akun a ON a.karyawan_id = k.id
               WHERE k.aktif ORDER BY k.kode`)
     } catch (e) {
-        if ((e as { code?: string }).code === "42P01") return null
+        // Tabel atau kolom (HP terdaftar) belum dipasang.
+        if (["42P01", "42703"].includes((e as { code?: string }).code ?? "")) return null
         throw e
     }
 }

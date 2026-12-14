@@ -1,7 +1,7 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { aturAkunKaryawan, GalatAkunKaryawan, passwordSementaraKaryawan } from "@kopkar/backend/src/karyawan/akun.ts"
+import { aturAkunKaryawan, GalatAkunKaryawan, lepasPerangkatKaryawan, passwordSementaraKaryawan } from "@kopkar/backend/src/karyawan/akun.ts"
 import { catatAksi } from "@/lib/aktivitas"
 import { pool } from "@/lib/db"
 import { GalatSesi, operatorAktif, wajibAksi } from "@/lib/operator"
@@ -37,4 +37,9 @@ export async function passwordSementaraKaryawanAction(karyawanId: number) {
 
 export async function aturAkunKaryawanAction(karyawanId: number, aktif: boolean) {
     return jalankan(async (opr) => ({ pesan: await aturAkunKaryawan(pool, karyawanId, aktif, opr) }))
+}
+
+/** Lepas HP terdaftar (karyawan ganti HP); HP yang dipakai absen berikutnya menjadi HP terdaftar. */
+export async function lepasPerangkatKaryawanAction(karyawanId: number) {
+    return jalankan(async (opr) => ({ pesan: await lepasPerangkatKaryawan(pool, karyawanId, opr) }))
 }

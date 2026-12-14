@@ -27,3 +27,16 @@ Menu: **Kepegawaian → Pengaturan Gaji**. Izinnya baris **Pengaturan Gaji** di 
 ## Tarif PPh 21 (TER)
 
 PPh 21 bulan Januari s/d November memakai tarif efektif rata-rata (PMK 168/2023): **PPh = tarif x bruto bulanan**, dibulatkan ke bawah ke rupiah. Bruto = gaji kotor + premi BPJS yang dibayar koperasi. Tabel di halaman ini menunjukkan mulai berapa bruto sebulan karyawan kena pajak per kategori. Masa Desember (hitungan setahun Pasal 17) belum dihitung otomatis.
+
+## Absensi aplikasi karyawan
+
+Bagian **Absensi aplikasi karyawan** mengatur absen selfie dari aplikasi karyawan (kry.):
+
+| Isian | Bawaan | Arti |
+| --- | --- | --- |
+| Jam masuk | 08:00 | Dasar keterlambatan |
+| Toleransi telat | 10 menit | Masuk sampai jam masuk + toleransi tidak dicatat telat; telat hanya dicatat |
+| Akurasi lokasi maksimal | 100 m | Absen ditolak bila GPS HP kurang akurat dari ini |
+| Lama simpan foto selfie | 3 hari | Foto dihapus otomatis setelahnya; foto yang perlu ditinjau ditahan sampai ditinjau |
+
+**Lokasi Absen**: tekan **Tambah**, isi nama, radius (meter), latitude dan longitude kantor. Cara mengambil titik: buka Google Maps, tekan lama titik kantor, salin dua angka yang muncul (angka pertama latitude, kedua longitude). Absen di luar radius semua lokasi aktif ditolak. Lokasi yang tidak dipakai lagi cukup dinonaktifkan.

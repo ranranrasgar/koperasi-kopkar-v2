@@ -107,7 +107,7 @@ tinjau absensi memakai izin Absensi Karyawan. Semua aksi admin memanggil `catatA
 
 ## Fase
 1. Fondasi: host `kry.`, `karyawan_akun`, login/ganti password/keluar, manifest + service worker, akun dibuat dari Data Karyawan. **Selesai 14 Desember** (pendaftaran perangkat dipindah ke Fase 2 bersama absensi).
-2. Absensi: lokasi/radius/jam/toleransi/lama simpan, absen selfie + GPS, QR karyawan, tinjau di admin, Isi hari kosong, pekerja hapus foto.
+2. Absensi: lokasi/radius/jam/toleransi/lama simpan, absen selfie + GPS, QR karyawan, tinjau di admin, Isi hari kosong, pekerja hapus foto. **Selesai 14 Desember** (termasuk HP terdaftar).
 3. Gaji dan lembur (baca saja).
 4. Cuti dan izin dengan persetujuan admin.
 5. Survei lapangan.

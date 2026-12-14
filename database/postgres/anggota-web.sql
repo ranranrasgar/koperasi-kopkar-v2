@@ -890,3 +890,73 @@ CREATE TABLE IF NOT EXISTS karyawan_akun (
     diubah_pada timestamptz NOT NULL DEFAULT now(),
     diubah_oleh varchar(50)
 );
+
+-- Aplikasi karyawan Fase 2: absensi selfie + radius (logika di backend/src/karyawan/absensi.ts).
+-- HP terdaftar: hash penanda acak dari cookie HP karyawan; absen dari HP lain tercatat dengan tanda perangkat_baru.
+ALTER TABLE karyawan_akun ADD COLUMN IF NOT EXISTS perangkat_hash varchar(64);
+ALTER TABLE karyawan_akun ADD COLUMN IF NOT EXISTS perangkat_pada timestamptz;
+
+-- Lokasi kantor tempat absen; absen di luar radius semua lokasi aktif ditolak.
+CREATE TABLE IF NOT EXISTS absensi_lokasi (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nama varchar(100) NOT NULL,
+    lat numeric(9,6) NOT NULL CHECK (lat BETWEEN -90 AND 90),
+    lng numeric(9,6) NOT NULL CHECK (lng BETWEEN -180 AND 180),
+    radius_m integer NOT NULL CHECK (radius_m BETWEEN 10 AND 5000),
+    aktif boolean NOT NULL DEFAULT true,
+    diubah_pada timestamptz NOT NULL DEFAULT now(),
+    diubah_oleh varchar(50)
+);
+
+-- Satu baris per karyawan per hari: absen pertama = masuk, berikutnya (lewat 5 menit) = pulang.
+CREATE TABLE IF NOT EXISTS absensi_karyawan (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    karyawan_id bigint NOT NULL REFERENCES karyawan(id) ON DELETE CASCADE,
+    tanggal date NOT NULL,
+    masuk timestamptz NOT NULL,
+    masuk_sumber varchar(6) NOT NULL CHECK (masuk_sumber IN ('selfie', 'qr', 'admin')),
+    masuk_lat numeric(9,6),
+    masuk_lng numeric(9,6),
+    masuk_akurasi_m integer,
+    masuk_jarak_m integer,
+    masuk_lokasi_id bigint REFERENCES absensi_lokasi(id) ON DELETE SET NULL,
+    pulang timestamptz,
+    pulang_sumber varchar(6) CHECK (pulang_sumber IN ('selfie', 'qr', 'admin')),
+    pulang_lat numeric(9,6),
+    pulang_lng numeric(9,6),
+    pulang_akurasi_m integer,
+    pulang_jarak_m integer,
+    pulang_lokasi_id bigint REFERENCES absensi_lokasi(id) ON DELETE SET NULL,
+    telat_menit integer NOT NULL DEFAULT 0,          -- menit lewat jam masuk (0 bila masih dalam toleransi); hanya dicatat
+    tanda text[] NOT NULL DEFAULT '{}',               -- perangkat_baru: perlu ditinjau admin
+    ditinjau_oleh varchar(50),
+    ditinjau_pada timestamptz,
+    UNIQUE (karyawan_id, tanggal)
+);
+CREATE INDEX IF NOT EXISTS ix_absensi_karyawan_tanggal ON absensi_karyawan (tanggal DESC);
+
+-- Foto selfie absen (media, ikut cadangan media). Dihapus otomatis setelah lama simpan (pengaturan absensi), kecuali
+-- absensi bertanda yang belum ditinjau admin.
+CREATE TABLE IF NOT EXISTS absensi_karyawan_foto (
+    absensi_id bigint NOT NULL REFERENCES absensi_karyawan(id) ON DELETE CASCADE,
+    jenis varchar(6) NOT NULL CHECK (jenis IN ('masuk', 'pulang')),
+    isi bytea NOT NULL,
+    mime varchar(20) NOT NULL,
+    dibuat_pada timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (absensi_id, jenis)
+);
+
+-- QR absen karyawan (aplikasi karyawan), dipindai di admin (Scan Absen). Terpisah dari qr_anggota.
+CREATE TABLE IF NOT EXISTS qr_karyawan (
+    token varchar(30) PRIMARY KEY,
+    karyawan_id bigint NOT NULL REFERENCES karyawan(id) ON DELETE CASCADE,
+    berlaku_sampai timestamptz NOT NULL
+);
+
+-- Pindahkan sekali absensi karyawan koperasi yang dulu tercatat lewat QR anggota (absensi_staff) ke absensi_karyawan.
+-- Aman diulang: setelah dipindah, absenQr menolak anggota yang tertaut ke karyawan aktif.
+INSERT INTO absensi_karyawan (karyawan_id, tanggal, masuk, masuk_sumber, pulang, pulang_sumber)
+SELECT k.id, s.tanggal, s.masuk, 'qr', s.pulang, CASE WHEN s.pulang IS NULL THEN NULL ELSE 'qr' END
+  FROM absensi_staff s JOIN karyawan k ON k.anggota_id = s.anggota_id AND k.aktif
+ON CONFLICT (karyawan_id, tanggal) DO NOTHING;
+DELETE FROM absensi_staff s USING karyawan k WHERE k.anggota_id = s.anggota_id AND k.aktif;

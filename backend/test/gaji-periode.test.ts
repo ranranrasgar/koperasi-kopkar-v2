@@ -3,6 +3,7 @@ import { after, test } from 'node:test';
 import { absenQr } from '../src/absensi.ts';
 import { buatQr } from '../src/anggota/qr.ts';
 import { createPool, withTx, type Db } from '../src/db.ts';
+import { absenQrKaryawan, buatQrKaryawan } from '../src/karyawan/absensi.ts';
 import { aturHadir, bukaPeriode, daftarLembur, gridHadir, hapusLembur, isiHadirKosong, simpanLembur } from '../src/gaji/periode.ts';
 
 const pool = createPool();
@@ -48,15 +49,17 @@ test('kehadiran: atur, kosongkan, isi pola tanpa menimpa, tolak di luar periode 
     await gagal(db, () => aturHadir(db, { periodeId: p.id, karyawanId: k, tanggal: '2031-02-24', kode: 'ATN' }), /sudah final/);
 }));
 
-test('pindai QR: karyawan tertaut anggota boleh absen, harinya terisi ATN', () => inTx(async (db) => {
+test('absen karyawan: QR anggota ditolak untuk karyawan, QR karyawan tercatat, harinya terisi ATN', () => inTx(async (db) => {
     const anggota = Number((await db.query("SELECT id FROM anggota WHERE aktif AND status_staff <> 'Staff' ORDER BY id LIMIT 1")).rows[0].id);
     const pindai = async () => absenQr(db, (await buatQr(db, anggota, 'anggota'))!.teks);
     const ditolak = await pindai();
     assert.ok(!ditolak.ok && /bukan staff/.test(ditolak.error), 'anggota biasa tetap ditolak');
 
     const k = await karyawan(db, 'UJI02', anggota);
-    const r = await pindai();
-    assert.ok(r.ok && /masuk pukul/.test(r.pesan));
+    const qrAnggota = await pindai();
+    assert.ok(!qrAnggota.ok && /aplikasi karyawan/.test(qrAnggota.error), 'karyawan memakai QR aplikasi karyawan');
+    const r = await absenQrKaryawan(db, (await buatQrKaryawan(db, Number(k))).teks);
+    assert.match(r.pesan, /masuk pukul/);
     const hari = (await db.query<{ t: string }>("SELECT (now() AT TIME ZONE 'Asia/Jakarta')::date::text t")).rows[0].t;
     const periode = (await db.query<{ id: string }>(`INSERT INTO gaji_periode (periode, dari, sampai, dibuat_oleh) VALUES ('2099-01', $1, $1, 'uji') RETURNING id`, [hari])).rows[0].id;
     const isi = await isiHadirKosong(db, { periodeId: periode, karyawanId: k, pola: false });

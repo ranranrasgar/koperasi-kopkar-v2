@@ -10,7 +10,7 @@ Karyawan di sini adalah **karyawan koperasi sendiri** (kasir toko, staf keuangan
 ## Menambah karyawan
 
 1. Tekan **Tambah**.
-2. Tab **Data diri**: **Kode karyawan** (mis. `K015`, sama dengan nomor karyawan di slip lama; tidak bisa diubah setelah disimpan), nama, jenis kelamin, NIK KTP, NPWP. **Kode anggota** diisi bila karyawan itu juga anggota koperasi: dipakai untuk absensi dari QR saya dan untuk menarik cicilan pinjaman koperasinya sebagai potongan. Satu anggota hanya bisa tertaut ke satu karyawan.
+2. Tab **Data diri**: **Kode karyawan** (mis. `K015`, sama dengan nomor karyawan di slip lama; tidak bisa diubah setelah disimpan), nama, jenis kelamin, NIK KTP, NPWP. **Kode anggota** diisi bila karyawan itu juga anggota koperasi: dipakai untuk menarik cicilan pinjaman koperasinya sebagai potongan. Absensi karyawan tidak memakai QR anggota, tetapi aplikasi karyawan (lihat di bawah). Satu anggota hanya bisa tertaut ke satu karyawan.
 3. Tab **Pekerjaan**: status (Kontrak/Tetap), tanggal masuk, akhir kontrak (EOC), bidang, jabatan, atasan, dan centang **Masih bekerja (aktif)**. Karyawan tidak aktif tidak ikut dihitung di periode gaji berikutnya.
 4. Tab **Gaji & rekening**: **UMK**, **Tunjangan jabatan**, **Status PTKP** (menentukan kategori tarif PPh 21), bank, nomor dan atas nama rekening.
 5. **Simpan**.
@@ -34,5 +34,6 @@ Kartu **Akun Aplikasi Karyawan** di bawah daftar karyawan berisi semua karyawan 
 1. **Buat akun**: membuat akun dan password sementara. Password tampil **sekali saja**: salin lalu sampaikan langsung ke karyawan. Ia masuk dengan **kode karyawan** (mis. `K001`) dan password itu, lalu wajib membuat password sendiri.
 2. **Password sementara**: untuk karyawan yang lupa password. Password lama tidak berlaku lagi dan HP yang sedang masuk akan keluar.
 3. **Nonaktifkan / Aktifkan**: karyawan yang dinonaktifkan tidak bisa masuk. Karyawan yang tidak dicentang **Masih bekerja (aktif)** juga otomatis tidak bisa masuk.
+4. **Lepas HP**: HP pertama yang dipakai karyawan untuk absen menjadi **HP terdaftar** (kolom HP terdaftar). Absen dari HP lain tetap tercatat tetapi ditandai untuk ditinjau. Bila karyawan ganti HP, tekan Lepas HP; HP yang dipakai absen berikutnya menjadi HP terdaftar.
 
-Kolom **Masuk terakhir** menunjukkan kapan karyawan terakhir masuk ke aplikasi. Fitur absensi selfie, cuti, gaji, dan tugas survei di aplikasi karyawan menyusul bertahap.
+Kolom **Masuk terakhir** menunjukkan kapan karyawan terakhir masuk ke aplikasi. Absensi selfie sudah tersedia (lihat Absensi karyawan); cuti, gaji, dan tugas survei di aplikasi karyawan menyusul bertahap.

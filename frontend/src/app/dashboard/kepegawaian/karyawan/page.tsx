@@ -14,7 +14,7 @@ const FIELDS: FieldSpec[] = [
     { name: "nik_ktp", label: "NIK KTP", tab: TAB.diri },
     { name: "jenis_kelamin", label: "Jenis kelamin", type: "select", tab: TAB.diri, options: [{ value: "L", label: "Laki-laki" }, { value: "P", label: "Perempuan" }] },
     { name: "npwp", label: "NPWP", tab: TAB.diri },
-    { name: "kode_agt", label: "Kode anggota (bila juga anggota)", hint: "Untuk absensi dari QR saya dan potongan pinjaman koperasi.", tab: TAB.diri },
+    { name: "kode_agt", label: "Kode anggota (bila juga anggota)", hint: "Untuk potongan pinjaman koperasi. Absensi memakai aplikasi karyawan, bukan QR anggota.", tab: TAB.diri },
     { name: "catatan", label: "Catatan", type: "textarea", wide: true, tab: TAB.diri },
     { name: "status_kerja", label: "Status kerja", type: "select", required: true, tab: TAB.kerja, options: [{ value: "Kontrak", label: "Kontrak" }, { value: "Tetap", label: "Tetap" }] },
     { name: "tgl_masuk", label: "Tanggal masuk", type: "date", tab: TAB.kerja },

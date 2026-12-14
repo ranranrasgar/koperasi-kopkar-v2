@@ -51,7 +51,7 @@ export async function aturHadir(db: Q, i: { periodeId: string | number; karyawan
 }
 
 /**
- * Isi hari yang masih kosong: hari dengan pindai QR (karyawan tertaut anggota) menjadi ATN; bila `pola`, hari kerja lain ATN dan hari istirahat RD
+ * Isi hari yang masih kosong: hari dengan catatan absen (aplikasi karyawan: selfie atau QR karyawan) menjadi ATN; bila `pola`, hari kerja lain ATN dan hari istirahat RD
  * (Minggu, ditambah Sabtu bila 5 hari kerja seminggu). Isian yang sudah ada tidak ditimpa. `karyawanId` kosong = semua karyawan aktif.
  */
 export async function isiHadirKosong(db: Q, i: { periodeId: string | number; karyawanId?: string | number | null; pola: boolean }): Promise<{ qr: number; pola: number }> {
@@ -60,7 +60,7 @@ export async function isiHadirKosong(db: Q, i: { periodeId: string | number; kar
     const arg = [p.id, p.dari, p.sampai, ...(i.karyawanId ? [i.karyawanId] : [])];
     const qr = (await db.query(
         `INSERT INTO gaji_hadir (periode_id, karyawan_id, tanggal, kode)
-         SELECT $1, k.id, s.tanggal, 'ATN' FROM karyawan k JOIN absensi_staff s ON s.anggota_id = k.anggota_id
+         SELECT $1, k.id, s.tanggal, 'ATN' FROM karyawan k JOIN absensi_karyawan s ON s.karyawan_id = k.id
           WHERE k.aktif AND s.tanggal BETWEEN $2 AND $3 ${saring}
          ON CONFLICT DO NOTHING`, arg)).rowCount ?? 0;
     let pola = 0;

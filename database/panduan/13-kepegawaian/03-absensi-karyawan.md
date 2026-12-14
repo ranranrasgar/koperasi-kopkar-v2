@@ -1,6 +1,6 @@
 ---
 judul: Absensi karyawan per periode gaji
-ringkasan: Membuka periode gaji, mengisi kode kehadiran harian (ATN, RD, ABS, ANN, MED, MAT, UNP), mengisi hari kosong otomatis, dan pindai QR.
+ringkasan: Membuka periode gaji, mengisi kode kehadiran harian (ATN, RD, ABS, ANN, MED, MAT, UNP), mengisi hari kosong otomatis, absen selfie dari aplikasi karyawan, dan pindai QR.
 menu: /dashboard/attendance
 ---
 Menu: **Kepegawaian → Absensi Karyawan**. Izinnya baris **Absensi Karyawan** di Kelola Hak Akses.
@@ -25,10 +25,18 @@ Pilih kode di kotak tanggal; isian langsung tersimpan. Pilih **-** untuk mengoso
 
 ## Isi hari kosong
 
-**Isi hari kosong (semua)** atau ikon tongkat di ujung baris karyawan mengisi hari yang masih kosong: hari yang punya catatan pindai QR menjadi ATN, hari kerja lain ATN, dan hari istirahat RD (Minggu; Sabtu juga bila Pengaturan Gaji 5 hari kerja). Isian yang sudah ada tidak berubah, jadi isi dulu ABS, cuti, atau sakit, lalu tekan tombol ini, lalu perbaiki hari libur bergilir bila ada.
+**Isi hari kosong (semua)** atau ikon tongkat di ujung baris karyawan mengisi hari yang masih kosong: hari yang punya absen dari aplikasi karyawan (selfie atau QR karyawan) menjadi ATN, hari kerja lain ATN, dan hari istirahat RD (Minggu; Sabtu juga bila Pengaturan Gaji 5 hari kerja). Isian yang sudah ada tidak berubah, jadi isi dulu ABS, cuti, atau sakit, lalu tekan tombol ini, lalu perbaiki hari libur bergilir bila ada.
 
-## Pindai QR
+## Absen dari aplikasi karyawan
 
-Bagian bawah halaman tetap mencatat jam masuk dan pulang dari **QR saya** aplikasi anggota. Yang bisa absen: anggota berstatus Staff, dan anggota yang tertaut ke karyawan aktif di Data Karyawan (isian **Kode anggota**). Pindai pertama hari itu masuk, berikutnya pulang. Daftar pindai mengikuti rentang periode yang dipilih; jam bisa dikoreksi atau dihapus dengan ikon pensil dan tempat sampah.
+Karyawan absen sendiri dari HP di aplikasi karyawan (**kry.kopkarmjsmattel.com**, menu **Absen**): kamera depan terbuka langsung (tidak bisa memilih foto lama), lokasi HP dibaca, lalu **Ambil foto & absen masuk/pulang**. Absen pertama hari itu = masuk, absen berikutnya (minimal 5 menit kemudian) = pulang.
 
-Periode yang sudah **final** (di menu Penggajian) tidak bisa diubah lagi.
+- **Ditolak** bila HP berada di luar radius semua lokasi absen aktif, atau lokasi HP kurang akurat dari batas. Lokasi, radius, jam masuk, toleransi, batas akurasi, dan lama simpan foto diatur di **Kepegawaian → Pengaturan Gaji** (bagian Absensi aplikasi karyawan dan Lokasi Absen).
+- **Telat** dicatat bila masuk lewat jam masuk + toleransi (hanya dicatat, tidak memotong gaji).
+- **HP bukan HP terdaftar**: absen tetap tercatat, barisnya berwarna kuning dengan tombol **Tinjau**. Lihat fotonya, lalu tekan Tinjau bila wajar (atau hapus absennya). Ganti HP yang sah: Lepas HP di Data Karyawan.
+- **Foto** selfie (tautan masuk/pulang) disimpan sesuai lama simpan (bawaan 3 hari) lalu dihapus otomatis. Foto absen yang perlu ditinjau ditahan sampai ditinjau.
+- Bila kamera atau lokasi HP bermasalah, karyawan membuka **QR absen** di aplikasinya dan petugas memindainya dengan **Scan Absen** (tanpa foto dan lokasi).
+
+## Pindai QR anggota Staff
+
+Tombol **Scan Absen** juga mencatat jam masuk dan pulang dari **QR saya** aplikasi anggota untuk **anggota berstatus Staff**. Karyawan koperasi yang juga anggota ditolak di sini: ia memakai QR absen dari aplikasi karyawan. Pindai pertama hari itu masuk, berikutnya pulang. Daftar pindai mengikuti rentang periode yang dipilih; jam bisa dikoreksi atau dihapus dengan ikon pensil dan tempat sampah.

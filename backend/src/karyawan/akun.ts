@@ -107,3 +107,12 @@ export async function aturAkunKaryawan(db: Pemanggil, karyawanId: number, aktif:
     if (!r.rowCount) throw new GalatAkunKaryawan('Akun karyawan belum dibuat');
     return `Akun ${r.rows[0].kode} ${r.rows[0].nama} ${aktif ? 'diaktifkan' : 'dinonaktifkan'}`;
 }
+
+/** Admin: lepas HP terdaftar (mis. karyawan ganti HP). HP yang dipakai absen berikutnya menjadi HP terdaftar. */
+export async function lepasPerangkatKaryawan(db: Pemanggil, karyawanId: number, opr: string) {
+    const r = await db.query<{ kode: string; nama: string }>(
+        `UPDATE karyawan_akun a SET perangkat_hash = NULL, perangkat_pada = NULL, diubah_pada = now(), diubah_oleh = $2 FROM karyawan k
+          WHERE k.id = a.karyawan_id AND a.karyawan_id = $1 RETURNING k.kode, k.nama`, [karyawanId, opr.slice(0, 50)]);
+    if (!r.rowCount) throw new GalatAkunKaryawan('Akun karyawan belum dibuat');
+    return `HP terdaftar ${r.rows[0].kode} ${r.rows[0].nama} dilepas; HP yang dipakai absen berikutnya menjadi HP terdaftar`;
+}

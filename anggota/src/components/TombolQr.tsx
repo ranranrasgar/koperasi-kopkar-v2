@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react"
 import { Loader2, QrCode, RefreshCw, X } from "lucide-react"
 import qrcode from "qrcode-generator"
-import { buatQrAction } from "@/app/actions/qr"
+import { buatQrAction, type HasilQr } from "@/app/actions/qr"
 
 function gambarQr(teks: string) {
     const q = qrcode(0, "M")
@@ -12,9 +12,14 @@ function gambarQr(teks: string) {
     return q.createSvgTag({ cellSize: 6, margin: 0, scalable: true })
 }
 
-/** Tombol QR saya di kartu saldo: QR satu untuk semua transaksi di kasir. Berlaku 5 menit. */
-export function TombolQr({ nama }: { nama: string }) {
-    const judul = "QR saya", sub = nama
+/**
+ * Tombol QR saya di kartu saldo: QR satu untuk semua transaksi di kasir. Berlaku 5 menit.
+ * Aplikasi karyawan memakainya untuk QR absen: `aksi` pembuat QR, `judul`, `petunjuk`, dan `label` (tombol berteks, bukan ikon).
+ */
+export function TombolQr({ nama, aksi = buatQrAction, judul = "QR saya", petunjuk = "Tunjukkan ke kasir.", label }: {
+    nama: string; aksi?: () => Promise<HasilQr>; judul?: string; petunjuk?: string; label?: string
+}) {
+    const sub = nama
     const [buka, setBuka] = useState(false)
     const [svg, setSvg] = useState("")
     const [sisa, setSisa] = useState(0)
@@ -23,7 +28,7 @@ export function TombolQr({ nama }: { nama: string }) {
 
     const muat = () => mulai(async () => {
         setGalat("")
-        const r = await buatQrAction()
+        const r = await aksi()
         if (!r.ok) { setSvg(""); setGalat(r.error); return }
         setSvg(gambarQr(r.teks))
         setSisa(r.detik)
@@ -38,9 +43,15 @@ export function TombolQr({ nama }: { nama: string }) {
     const habis = !sibuk && !galat && svg !== "" && sisa <= 0
     return (
         <>
-            <button type="button" onClick={bukaQr} aria-label="Tampilkan QR saya" className="grid size-10 place-items-center rounded-full opacity-80 hover:opacity-100">
-                <QrCode size={19} strokeWidth={1.75} />
-            </button>
+            {label ? (
+                <button type="button" onClick={bukaQr} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-garis font-semibold hover:bg-garis/40">
+                    <QrCode size={19} strokeWidth={1.75} /> {label}
+                </button>
+            ) : (
+                <button type="button" onClick={bukaQr} aria-label="Tampilkan QR saya" className="grid size-10 place-items-center rounded-full opacity-80 hover:opacity-100">
+                    <QrCode size={19} strokeWidth={1.75} />
+                </button>
+            )}
             {buka && (
                 <div role="dialog" aria-modal="true" aria-label={`QR ${judul}`} className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-5">
                     <div className="w-full max-w-sm rounded-[var(--radius-kartu)] bg-permukaan p-5 text-center text-teks">
@@ -61,7 +72,7 @@ export function TombolQr({ nama }: { nama: string }) {
                                 <RefreshCw size={16} /> Buat QR baru
                             </button>
                         ) : !galat && (
-                            <p className="mt-3 text-sm text-redup">Tunjukkan ke kasir. Berlaku <span className="angka font-semibold">{Math.floor(sisa / 60)}:{String(sisa % 60).padStart(2, "0")}</span></p>
+                            <p className="mt-3 text-sm text-redup">{petunjuk} Berlaku <span className="angka font-semibold">{Math.floor(sisa / 60)}:{String(sisa % 60).padStart(2, "0")}</span></p>
                         )}
                     </div>
                 </div>

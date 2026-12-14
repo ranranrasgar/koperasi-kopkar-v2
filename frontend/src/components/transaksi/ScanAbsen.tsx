@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { MENU } from "@/config/akses"
 import { PindaiQr } from "./PindaiQr"
 
-/** Tombol Scan Absen di halaman Absensi: QR saya milik staff, daftar di halaman ikut diperbarui. */
+/** Tombol Scan Absen di halaman Absensi: QR absen aplikasi karyawan atau QR saya anggota Staff; daftar di halaman ikut diperbarui. */
 export function ScanAbsen() {
     const boleh = useBolehAksi()
     const [buka, setBuka] = useState(false)
@@ -29,7 +29,7 @@ export function ScanAbsen() {
             {hasil && <p role="status" className={cn("rounded-md border px-3 py-2 text-sm font-medium", hasil.sudah
                 ? "border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
                 : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400")}>{hasil.pesan}</p>}
-            <PindaiQr buka={buka} onTutup={() => setBuka(false)} onHasil={() => {}} baca={baca} />
+            <PindaiQr buka={buka} onTutup={() => setBuka(false)} onHasil={() => {}} baca={baca} judul="Scan Absen" keterangan="Arahkan QR absen (aplikasi karyawan) atau QR saya anggota Staff ke kamera." />
         </>
     )
 }
