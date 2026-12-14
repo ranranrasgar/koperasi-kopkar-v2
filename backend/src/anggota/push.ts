@@ -36,7 +36,7 @@ export const MAKS_ISI = 500;
  */
 const serverUji = () => !!process.env.KOPKAR_SERVER_UJI && process.env.PUSH_UJI_KIRIM !== '1';
 
-function siapkanVapid() {
+export function siapkanVapid() {
     if (serverUji()) return false;
     const { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: priv, VAPID_SUBJECT: subjek } = process.env;
     if (!pub || !priv || !subjek) return false;
@@ -100,10 +100,10 @@ async function catatRiwayat(db: Db, n: IsiNotifikasi, pilihAnggota: string, para
     }
 }
 
-interface BarisLangganan { id: string; endpoint: string; p256dh: string; auth: string; [k: string]: unknown }
+export interface BarisLangganan { id: string; endpoint: string; p256dh: string; auth: string; [k: string]: unknown }
 
-/** Kirim ke baris langganan (tabel app_user_push atau opr_push), 50 sekaligus. Yang kedaluwarsa (404/410) dihapus. */
-async function kirimKeBaris(db: Db, tabel: 'app_user_push' | 'opr_push', rows: BarisLangganan[], buatMuatan: (b: BarisLangganan) => string) {
+/** Kirim ke baris langganan (tabel app_user_push, opr_push, atau karyawan_push), 50 sekaligus. Yang kedaluwarsa (404/410) dihapus. */
+export async function kirimKeBaris(db: Db, tabel: 'app_user_push' | 'opr_push' | 'karyawan_push', rows: BarisLangganan[], buatMuatan: (b: BarisLangganan) => string) {
     let dikirim = 0, gagal = 0;
     const kadaluwarsa: string[] = [];
     for (let i = 0; i < rows.length; i += 50) {

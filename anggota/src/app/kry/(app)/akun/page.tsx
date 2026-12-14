@@ -1,9 +1,10 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ChevronRight, KeyRound, LogOut } from "lucide-react"
+import { ChevronRight, KeyRound } from "lucide-react"
 import { Baris, Kartu, Kepala } from "@/components/ui"
 import { inisial } from "@/lib/absen-karyawan"
 import { wajibKaryawan } from "@/lib/karyawan"
+import { KeluarKaryawan } from "./KeluarKaryawan"
 
 export const metadata: Metadata = { title: "Akun" }
 
@@ -32,12 +33,7 @@ export default async function AkunKaryawanPage() {
                     <span className="flex-1 font-medium">Ganti password</span>
                     <ChevronRight size={18} className="text-redup" />
                 </Link>
-                <form action="/keluar" method="post" className="border-t border-garis">
-                    <button className="flex w-full items-center gap-3 px-5 py-4 text-left text-keluar hover:bg-garis/40">
-                        <LogOut size={20} strokeWidth={1.75} />
-                        <span className="flex-1 font-medium">Keluar</span>
-                    </button>
-                </form>
+                <KeluarKaryawan />
             </Kartu>
         </main>
     )

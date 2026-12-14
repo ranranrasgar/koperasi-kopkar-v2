@@ -4,16 +4,18 @@ import { revalidatePath } from "next/cache"
 import {
     batalkanSurvei, GalatSurvei, kembalikanSurvei, simpanJenisBerkas, terimaSurvei, tugaskanSurvei,
 } from "@kopkar/backend/src/karyawan/survei.ts"
+import { kabarSurvei, kabarSurveiPengajuan } from "@kopkar/backend/src/karyawan/push.ts"
 import type { Db } from "@kopkar/backend/src/db.ts"
 import { MENU, type AksiIzin } from "@/config/akses"
 import { catatAksi } from "@/lib/aktivitas"
-import { modeUji, tx } from "@/lib/db"
+import { modeUji, pool, tx } from "@/lib/db"
 import { GalatSesi, operatorAktif, wajibAksi } from "@/lib/operator"
 import type { HasilSimpan } from "@/app/actions/master"
 
 // Penugasan Survei (admin). Aturan di backend/src/karyawan/survei.ts; di sini izin, form, dan catatan aktivitas.
 
-async function jalankan(aksi: AksiIzin, fn: (db: Db, opr: string) => Promise<string>): Promise<Exclude<HasilSimpan, null>> {
+/** kabar: push ke HP surveyor setelah tersimpan (tidak dalam mode uji). */
+async function jalankan(aksi: AksiIzin, fn: (db: Db, opr: string) => Promise<string>, kabar?: () => Promise<void>): Promise<Exclude<HasilSimpan, null>> {
     try {
         const o = await operatorAktif([MENU.penugasanSurvei])
         wajibAksi(o, [MENU.penugasanSurvei], aksi)
@@ -21,6 +23,7 @@ async function jalankan(aksi: AksiIzin, fn: (db: Db, opr: string) => Promise<str
         await catatAksi(MENU.penugasanSurvei, pesan, o)
         if (await modeUji()) return { ok: true, pesan: `MODE UJI, tidak tersimpan: ${pesan}` }
         revalidatePath("/dashboard/kepegawaian/survei", "layout")
+        await kabar?.()
         return { ok: true, pesan }
     } catch (e) {
         if (!(e instanceof GalatSurvei) && !(e instanceof GalatSesi)) console.error("penugasan survei gagal:", e)
@@ -33,7 +36,7 @@ export async function tugaskanSurveiAction(f: FormData) {
         pengajuanId: Number(f.get("pengajuan_id")), karyawanId: Number(f.get("karyawan_id")),
         batasWaktu: String(f.get("batas_waktu") ?? "") || null, catatan: String(f.get("catatan") ?? ""),
         berkas: f.getAll("berkas").map((v) => ({ id: Number(v), wajib: f.get(`wajib_${v}`) === "on" })),
-    }, opr))
+    }, opr), () => kabarSurveiPengajuan(pool, Number(f.get("pengajuan_id"))))
 }
 
 /** Tambah/ubah master jenis berkas survei (DaftarEdit). */
@@ -50,7 +53,7 @@ export async function terimaSurveiAction(id: number, nilai: string, catatan: str
 }
 
 export async function kembalikanSurveiAction(id: number, catatan: string) {
-    return jalankan("ubah", (db, opr) => kembalikanSurvei(db, id, catatan, opr))
+    return jalankan("ubah", (db, opr) => kembalikanSurvei(db, id, catatan, opr), () => kabarSurvei(pool, id))
 }
 
 export async function batalkanSurveiAction(id: number) {

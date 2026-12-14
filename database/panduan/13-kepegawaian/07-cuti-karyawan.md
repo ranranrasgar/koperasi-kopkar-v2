@@ -27,3 +27,7 @@ Pengajuan yang menunggu tampil paling atas (kuning). Buka **Lihat** untuk memeri
 - **Batalkan** (untuk yang sudah disetujui, mis. karyawan ternyata masuk): kode cuti di periode draf dikosongkan; isi ulang hari itu di Absensi Karyawan.
 
 Bila rentang cuti menyentuh periode gaji yang sudah **final**, setujui/batalkan ditolak. Buka kembali periodenya dulu di Penggajian bila memang perlu dikoreksi.
+
+## Notifikasi ke HP karyawan
+
+Setelah disetujui, ditolak, atau dibatalkan, karyawan menerima notifikasi di HP (bila aplikasi karyawan sudah diberi izin notifikasi; izin diminta saat pertama kali aplikasi diketuk). Mode uji dan server uji tidak mengirim notifikasi.

@@ -11,11 +11,12 @@ const JEDA_TANYA_MS = 7 * 24 * 60 * 60 * 1000 // izin yang diabaikan ditanya lag
  * diminta sekali pada ketukan pertama setelah aplikasi dibuka (browser menolak permintaan tanpa tindakan pengguna, dan
  * iPhone hanya mendukungnya bila aplikasi dipasang ke layar utama). Diblokir: tidak melakukan apa-apa.
  */
-export function NotifikasiOtomatis({ kunciPublik }: { kunciPublik: string | null }) {
+/** simpan: aksi penyimpan langganan (bawaan akun anggota; aplikasi karyawan memberi aksinya sendiri). */
+export function NotifikasiOtomatis({ kunciPublik, simpan }: { kunciPublik: string | null; simpan?: (s: unknown) => Promise<{ ok: boolean }> }) {
     useEffect(() => {
         if (!kunciPublik || !mendukungPush()) return
         if (Notification.permission === "granted") {
-            daftarkanPerangkat(kunciPublik).catch(() => undefined)
+            daftarkanPerangkat(kunciPublik, false, simpan).catch(() => undefined)
             return
         }
         if (Notification.permission !== "default") return
@@ -26,11 +27,11 @@ export function NotifikasiOtomatis({ kunciPublik }: { kunciPublik: string | null
         const minta = async () => {
             try { localStorage.setItem(KUNCI_DITANYA, String(Date.now())) } catch { /* abaikan */ }
             try {
-                if ((await Notification.requestPermission()) === "granted") await daftarkanPerangkat(kunciPublik)
+                if ((await Notification.requestPermission()) === "granted") await daftarkanPerangkat(kunciPublik, false, simpan)
             } catch { /* tidak bisa diaktifkan di perangkat ini */ }
         }
         window.addEventListener("pointerdown", minta, { once: true })
         return () => window.removeEventListener("pointerdown", minta)
-    }, [kunciPublik])
+    }, [kunciPublik, simpan])
     return null
 }

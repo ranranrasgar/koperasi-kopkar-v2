@@ -31,3 +31,7 @@ Tugas yang sudah dikirim tampil paling atas di bagian **Tugas survei** (berwarna
 Daftar foto/dokumen yang bisa diminta, misalnya Foto tampak depan, Foto bagian dalam, Foto akses jalan, Foto sertifikat asli, Foto PBB terakhir. **Tipe** Foto membuka kamera di HP; Dokumen boleh foto atau PDF. Jenis yang tidak dipakai lagi cukup dinonaktifkan.
 
 Foto dan dokumen survei disimpan di database dan ikut **Backup & Restore**.
+
+## Notifikasi ke HP surveyor
+
+Saat tugas diberikan atau survei dikembalikan untuk diperbaiki, surveyor menerima notifikasi di HP (bila aplikasi karyawan sudah diberi izin notifikasi). Mengetuknya membuka tugas itu. Mode uji dan server uji tidak mengirim notifikasi.

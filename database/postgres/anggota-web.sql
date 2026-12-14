@@ -1051,3 +1051,14 @@ CREATE TABLE IF NOT EXISTS cuti_karyawan_lampiran (
     mime varchar(30) NOT NULL,
     dibuat_pada timestamptz NOT NULL DEFAULT now()
 );
+
+-- Langganan Web Push perangkat karyawan (aplikasi kry., backend/src/karyawan/push.ts); kunci VAPID sama dengan PWA anggota.
+CREATE TABLE IF NOT EXISTS karyawan_push (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    karyawan_id bigint NOT NULL REFERENCES karyawan(id) ON DELETE CASCADE,
+    endpoint text NOT NULL UNIQUE,
+    p256dh text NOT NULL,
+    auth text NOT NULL,
+    dibuat_pada timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_karyawan_push_karyawan_id ON karyawan_push (karyawan_id);

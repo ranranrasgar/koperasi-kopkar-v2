@@ -64,7 +64,7 @@ self.addEventListener('fetch', (event) => {
 
 // Web Push: tampilkan notifikasi dari server; ketuk membuka halaman tujuan (hanya alamat di situs ini).
 // Tombol utama menurut halaman tujuan (seperti tombol "Interested" pada notifikasi aplikasi lain); tombol kedua selalu menutup.
-const TOMBOL = [['/ajukan', 'Lihat pengajuan'], ['/pesan', 'Balas'], ['/potongan', 'Lihat potongan'], ['/pinjaman', 'Lihat pinjaman'], ['/simpanan', 'Lihat simpanan'], ['/beranda', 'Lihat']];
+const TOMBOL = [['/ajukan', 'Lihat pengajuan'], ['/pesan', 'Balas'], ['/potongan', 'Lihat potongan'], ['/pinjaman', 'Lihat pinjaman'], ['/simpanan', 'Lihat simpanan'], ['/beranda', 'Lihat'], ['/survei', 'Lihat tugas'], ['/cuti', 'Lihat cuti']];
 const tombolUtama = (url) => (TOMBOL.find(([awal]) => url === awal || url.startsWith(awal + '/')) ?? [null, 'Baca'])[1];
 
 self.addEventListener('push', (event) => {
