@@ -60,6 +60,8 @@ export interface BuktiJurnal {
     penyesuaian: boolean;
     /** Alasan bukti tidak boleh diubah/dihapus lewat web, atau null bila boleh. */
     terkunci: string | null;
+    /** Nilai transaksi asal (simpanan / pinjaman / angsuran) untuk peringatan jika total jurnal diubah berbeda. */
+    nilaiAsal?: string | null;
 }
 
 /**
@@ -117,6 +119,18 @@ export async function bacaJurnalUmum(db: Pick<Db, 'query'>, nomorBukti: string):
            FROM jurnal_umum j LEFT JOIN perkiraan p ON p.kode_perkiraan = j.kode_perkiraan
           WHERE j.nomor_bukti = $1 ORDER BY CASE WHEN j.debit_jurnalumum > 0 THEN 0 ELSE 1 END, j.urutan`, [nomorBukti]);
     if (!r.rows.length) return null;
+    let nilaiAsal: string | null = null;
+    if (!MANUAL.test(nomorBukti) && !nomorBukti.startsWith('SHU/') && !nomorBukti.startsWith('KTN-') && !nomorBukti.startsWith('TBT/')) {
+        const asal = (await db.query<{ nilai: string | null }>(
+            `SELECT (rp_setoran + rp_pengambilan)::text AS nilai FROM simpanan WHERE no_bukti = $1
+             UNION ALL SELECT (debit_pokok + debit_bunga + rp_adm + rp_provisi)::text FROM pinjaman_tunai_rincian WHERE no_bukti = $1 AND angsuran_ke > 0
+             UNION ALL SELECT rp_pinjaman_pokok::text FROM pinjaman_tunai WHERE no_pinjaman = $1
+             UNION ALL SELECT debit_pokok::text FROM kpr_rincian WHERE no_bukti = $1 AND angsuran_ke > 0
+             LIMIT 1`,
+            [nomorBukti],
+        )).rows[0];
+        nilaiAsal = asal?.nilai ?? null;
+    }
     const baris = r.rows.map((x) => ({ kodePerkiraan: x.kode_perkiraan, namaPerkiraan: x.nama_perkiraan ?? '', deskripsi: x.deskripsi ?? '', debit: x.d, kredit: x.k }));
     return {
         nomorBukti, noReff: r.rows[0].no_bukti_transaksi || nomorBukti, tanggal: r.rows[0].tanggal, opr: r.rows[0].opr ?? '', baris,
@@ -125,6 +139,7 @@ export async function bacaJurnalUmum(db: Pick<Db, 'query'>, nomorBukti: string):
         deskripsi: r.rows[0].keterangan_bukti ?? [...baris.reduce((m, x) => m.set(x.deskripsi, (m.get(x.deskripsi) ?? 0) + 1), new Map<string, number>())]
             .sort((a, b) => b[1] - a[1])[0][0],
         terkunci: alasanTerkunci(nomorBukti) ?? await alasanBatal(db, nomorBukti),
+        nilaiAsal,
     };
 }
 

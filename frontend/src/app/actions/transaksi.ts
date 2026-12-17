@@ -9,7 +9,7 @@ import { cairkanPinjaman, bayarAngsuran, rencanaAngsuran } from "@kopkar/backend
 import { bacaQr } from "@kopkar/backend/src/anggota/qr.ts"
 import { akunDetail } from "@/lib/queries/akuntansi"
 import { hapusCacheAudit } from "@/lib/queries/audit"
-import { batalBukti, batalPinjaman, buatJurnalSusulan, cekBatalLintasBulan, hapusPasanganBatal, hapusPermanenBukti, hapusPermanenPinjaman, hapusSemuaPasanganBatal, rancangJurnalSusulan, tahunTutupBukuTerakhir, type RancanganJurnal } from "@kopkar/backend/src/posting/koreksi.ts"
+import { batalBukti, batalPinjaman, buatJurnalSusulan, cekBatalLintasBulan, hapusAngsuranTengah, hapusPasanganBatal, hapusPermanenBukti, hapusPermanenPinjaman, hapusSemuaPasanganBatal, pratinjauHapusAngsuranTengah, pratinjauUbahTanggal, rancangJurnalSusulan, tahunTutupBukuTerakhir, ubahTanggalBukti, type PratinjauHapusAngsuranTengah, type PratinjauUbahTanggal, type RancanganJurnal } from "@kopkar/backend/src/posting/koreksi.ts"
 import { hapusTitipan, postingTitipan, tambahTitipan } from "@kopkar/backend/src/posting/titipan.ts"
 import { cairkanKpr, bayarAngsuranKpr } from "@kopkar/backend/src/posting/kpr.ts"
 import { kirimInfoPencairan } from "@kopkar/backend/src/anggota/info-pinjaman.ts"
@@ -633,6 +633,50 @@ export async function hapusSemuaPasanganBatalAction(): Promise<Hasil> {
         revalidatePath("/dashboard/settings/audit")
         revalidatePath("/dashboard/accounting/journal")
         return { ok: true, pesan: `${n} pasangan transaksi batal tahun buku berjalan dihapus permanen` }
+    })
+}
+
+export async function pratinjauUbahTanggalAction(noBukti: string): Promise<PratinjauUbahTanggal | { error: string }> {
+    try {
+        const o = await operatorAktif([MENU.batalTransaksi])
+        if (!o.superadmin) return { error: "Ubah tanggal transaksi hanya untuk superadmin" }
+        return await pratinjauUbahTanggal(pool, noBukti)
+    } catch (e) {
+        return { error: e instanceof Error ? e.message : "Gagal memeriksa bukti" }
+    }
+}
+
+export async function ubahTanggalBuktiAction(noBukti: string, tanggalBaru: string, alasan: string): Promise<Hasil> {
+    return posting([MENU.batalTransaksi], "hapus", async (o) => {
+        if (!o.superadmin) throw new InputSalah("Ubah tanggal transaksi hanya untuk superadmin")
+        const r = await tx((db) => ubahTanggalBukti(db, { noBukti, tanggalBaru, alasan, opr: o.nama, operatorId: o.id }))
+        hapusCacheAudit()
+        revalidatePath("/dashboard/settings/audit")
+        revalidatePath("/dashboard/accounting/journal")
+        revalidatePath("/dashboard/loans")
+        return { ok: true, pesan: `Tanggal ${r.noBukti} diubah dari ${r.tanggalLama} menjadi ${r.tanggalBaru} (transaksi & jurnal sinkron)` }
+    })
+}
+
+export async function pratinjauHapusAngsuranTengahAction(noBukti: string): Promise<PratinjauHapusAngsuranTengah | { error: string }> {
+    try {
+        const o = await operatorAktif([MENU.batalTransaksi])
+        if (!o.superadmin) return { error: "Hapus angsuran tengah hanya untuk superadmin" }
+        return await pratinjauHapusAngsuranTengah(pool, noBukti)
+    } catch (e) {
+        return { error: e instanceof Error ? e.message : "Gagal memeriksa angsuran" }
+    }
+}
+
+export async function hapusAngsuranTengahAction(noBukti: string, alasan: string): Promise<Hasil> {
+    return posting([MENU.batalTransaksi], "hapus", async (o) => {
+        if (!o.superadmin) throw new InputSalah("Hapus angsuran tengah hanya untuk superadmin")
+        const r = await tx((db) => hapusAngsuranTengah(db, { noBukti, alasan, opr: o.nama, operatorId: o.id }))
+        hapusCacheAudit()
+        revalidatePath("/dashboard/settings/audit")
+        revalidatePath("/dashboard/accounting/journal")
+        revalidatePath("/dashboard/loans")
+        return { ok: true, pesan: `Angsuran ${r.noBukti} (ke-${r.angsuranKe} pada ${r.noPinjaman}) dihapus permanen; urutan cicilan setelahnya dirapikan.` }
     })
 }
 

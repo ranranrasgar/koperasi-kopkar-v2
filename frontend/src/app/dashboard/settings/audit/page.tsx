@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { HalamanLaporan } from "@/components/laporan/HalamanLaporan"
-import { BatalLewatNomor, TombolBersihkanSemuaBatal, TombolHapusPasanganBatal } from "@/components/transaksi/BatalBukti"
+import { BatalLewatNomor, KoreksiLanjutanSuperadmin, TombolBersihkanSemuaBatal, TombolHapusPasanganBatal } from "@/components/transaksi/BatalBukti"
 import { TombolJurnalSusulan } from "@/components/transaksi/JurnalSusulan"
 import { FormPeriode, KopLaporan } from "@/components/laporan/Periode"
 import { AKSES_HALAMAN, bolehAksi, MENU, punyaIzin } from "@/config/akses"
@@ -167,6 +167,7 @@ export default async function AuditDataPage(props: PageProps<"/dashboard/setting
                         </section>
 
                         {bolehAksi(o.izin, o.aksiTolak, [MENU.batalTransaksi], "hapus") && <BatalLewatNomor />}
+                        {o.superadmin && <KoreksiLanjutanSuperadmin />}
 
                         <section>
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -186,7 +187,7 @@ export default async function AuditDataPage(props: PageProps<"/dashboard/setting
                                                     <td className="px-3 py-1.5 whitespace-nowrap">{k.waktu}</td>
                                                     <td className="px-3 py-1.5 whitespace-nowrap">{JENIS_KOREKSI[k.jenis] ?? k.jenis}</td>
                                                     <td className="px-3 py-1.5 font-mono text-xs">{k.no_bukti}</td>
-                                                    <td className="px-3 py-1.5 whitespace-nowrap">{k.aksi === "batal" ? "Batal" : k.aksi === "hapus" ? "Hapus" : "Jurnal susulan"}</td>
+                                                    <td className="px-3 py-1.5 whitespace-nowrap">{k.aksi === "batal" ? "Batal" : k.aksi === "hapus" ? "Hapus" : k.aksi === "ubah_tanggal" ? "Ubah tanggal" : "Jurnal susulan"}</td>
                                                     <td className="px-3 py-1.5 font-mono text-xs">{k.no_bukti_pembalik ?? "-"}</td>
                                                     <td className="px-3 py-1.5">{k.alasan}</td>
                                                     <td className="px-3 py-1.5">{k.opr}</td>

@@ -698,3 +698,325 @@ export async function buatJurnalSusulan(db: Db, i: Omit<BatalInput, 'tanggal'>):
         [r.jenis, r.sumberId, r.noBukti, alasan, i.opr, i.operatorId ?? null, JSON.stringify({ tanggal: r.tanggal, baris: r.baris })]);
     return r;
 }
+
+export interface PratinjauUbahTanggal {
+    jenis: JenisKoreksi;
+    noBukti: string;
+    tanggalLama: string;
+    keterangan: string;
+}
+
+/** Baca info tanggal asal suatu bukti untuk form Ubah Tanggal Sinkron (khusus superadmin). */
+export async function pratinjauUbahTanggal(db: Pick<Db, 'query'>, noBukti: string): Promise<PratinjauUbahTanggal> {
+    const no = noBukti.trim();
+    if (!no) throw new Error('Nomor bukti wajib diisi');
+    const jenis = await sumberBukti(db, no);
+    await cekBelumDikoreksi(db, jenis, no);
+    let tanggalLama = '';
+    let keterangan = '';
+    if (jenis === 'simpanan') {
+        const s = (await db.query<{ tgl: string; nama: string; jenis: string }>(
+            `SELECT s.tgl_transaksi::text AS tgl, a.nama, j.nama_simpanan AS jenis
+               FROM simpanan s JOIN anggota a ON a.id = s.anggota_id JOIN jenis_simpanan j ON j.id = s.jenis_simpanan_id
+              WHERE s.no_bukti = $1`, [no])).rows[0];
+        if (!s) throw new Error(`Bukti ${no} tidak ditemukan`);
+        tanggalLama = s.tgl;
+        keterangan = `${s.jenis} a/n ${s.nama}`;
+    } else if (jenis === 'angsuran') {
+        const r = (await db.query<{ tgl: string; nama: string; ke: number; nomor: string }>(
+            `SELECT r.tanggal_angsuran::text AS tgl, a.nama, r.angsuran_ke AS ke, p.no_pinjaman AS nomor
+               FROM pinjaman_tunai_rincian r JOIN pinjaman_tunai p ON p.id = r.pinjaman_tunai_id JOIN anggota a ON a.id = p.anggota_id
+              WHERE r.no_bukti = $1 AND r.angsuran_ke > 0`, [no])).rows[0];
+        if (!r) throw new Error(`Bukti angsuran ${no} tidak ditemukan`);
+        tanggalLama = r.tgl;
+        keterangan = `Angsuran ke-${r.ke} (${r.nomor}) a/n ${r.nama}`;
+    } else if (jenis === 'pencairan') {
+        const p = (await db.query<{ tgl: string; nama: string; kredit: string }>(
+            `SELECT p.tgl_pinjaman::text AS tgl, a.nama, jk.nama_kredit AS kredit
+               FROM pinjaman_tunai p JOIN anggota a ON a.id = p.anggota_id JOIN jenis_kredit jk ON jk.id = p.jenis_kredit_id
+              WHERE p.no_pinjaman = $1`, [no])).rows[0];
+        if (!p) throw new Error(`Pinjaman ${no} tidak ditemukan`);
+        tanggalLama = p.tgl;
+        keterangan = `Pencairan ${p.kredit} a/n ${p.nama}`;
+    } else if (jenis === 'kpr_angsuran') {
+        const r = (await db.query<{ tgl: string; nama: string; ke: number; nomor: string }>(
+            `SELECT r.tanggal_angsuran::text AS tgl, a.nama, r.angsuran_ke AS ke, k.no_pinjaman AS nomor
+               FROM kpr_rincian r JOIN kpr k ON k.id = r.kpr_id JOIN anggota a ON a.id = k.anggota_id
+              WHERE r.no_bukti = $1 AND r.angsuran_ke > 0`, [no])).rows[0];
+        if (!r) throw new Error(`Bukti angsuran KPR ${no} tidak ditemukan`);
+        tanggalLama = r.tgl;
+        keterangan = `Angsuran KPR ke-${r.ke} (${r.nomor}) a/n ${r.nama}`;
+    } else {
+        const k = (await db.query<{ tgl: string; nama: string }>(
+            `SELECT k.tgl_pinjaman::text AS tgl, a.nama FROM kpr k JOIN anggota a ON a.id = k.anggota_id WHERE k.no_pinjaman = $1`, [no])).rows[0];
+        if (!k) throw new Error(`KPR ${no} tidak ditemukan`);
+        tanggalLama = k.tgl;
+        keterangan = `Pencairan KPR a/n ${k.nama}`;
+    }
+    await wajibTahunTerbuka(db, tanggalLama, no);
+    return { jenis, noBukti: no, tanggalLama: tanggalLama.slice(0, 10), keterangan };
+}
+
+/** Ubah tanggal transaksi dan jurnalnya sekaligus secara sinkron pada tahun buku terbuka. */
+export async function ubahTanggalBukti(
+    db: Db,
+    i: { noBukti: string; tanggalBaru: string; alasan: string; opr: string; operatorId?: number },
+): Promise<{ jenis: JenisKoreksi; noBukti: string; tanggalLama: string; tanggalBaru: string }> {
+    const alasan = bersihkanAlasan(i.alasan);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(i.tanggalBaru)) throw new Error('Format tanggal baru harus YYYY-MM-DD');
+    const info = await pratinjauUbahTanggal(db, i.noBukti);
+    if (info.tanggalLama === i.tanggalBaru) throw new Error('Tanggal baru sama dengan tanggal saat ini');
+    await wajibTahunTerbuka(db, i.tanggalBaru, i.noBukti);
+    const tahunPrefix = `${i.tanggalBaru.slice(2, 4)}${i.tanggalBaru.slice(5, 7)}${i.tanggalBaru.slice(8, 10)}`;
+
+    let sumberId: string | null = null;
+    if (info.jenis === 'simpanan') {
+        const r = await db.query<{ id: string }>('UPDATE simpanan SET tgl_transaksi = $2 WHERE no_bukti = $1 RETURNING id', [info.noBukti, i.tanggalBaru]);
+        sumberId = r.rows[0]?.id ?? null;
+    } else if (info.jenis === 'angsuran') {
+        const r = await db.query<{ id: string; pinjaman_tunai_id: string; angsuran_ke: number }>(
+            'UPDATE pinjaman_tunai_rincian SET tanggal_angsuran = $2 WHERE no_bukti = $1 AND angsuran_ke > 0 RETURNING id, pinjaman_tunai_id, angsuran_ke',
+            [info.noBukti, i.tanggalBaru],
+        );
+        const row = r.rows[0];
+        if (!row) throw new Error(`Angsuran ${info.noBukti} tidak ditemukan`);
+        sumberId = row.id;
+        await db.query(
+            'UPDATE pinjaman_tunai_rincian_tagih SET tgl_bayar = $3 WHERE pinjaman_tunai_id = $1 AND angsuran_ke = $2 AND no_bukti = $4',
+            [row.pinjaman_tunai_id, row.angsuran_ke, i.tanggalBaru, info.noBukti],
+        );
+        await db.query(
+            `UPDATE pinjaman_tunai SET tgl_akhir_bayar = (
+                SELECT MAX(x.tanggal_angsuran) FROM pinjaman_tunai_rincian x WHERE x.pinjaman_tunai_id = $1 AND x.angsuran_ke > 0
+             ) WHERE id = $1`,
+            [row.pinjaman_tunai_id],
+        );
+    } else if (info.jenis === 'pencairan') {
+        const r = await db.query<{ id: string }>('UPDATE pinjaman_tunai SET tgl_pinjaman = $2 WHERE no_pinjaman = $1 RETURNING id', [info.noBukti, i.tanggalBaru]);
+        sumberId = r.rows[0]?.id ?? null;
+        await db.query('UPDATE pinjaman_tunai_rincian SET tanggal_angsuran = $2 WHERE no_bukti = $1 AND angsuran_ke = 0', [info.noBukti, i.tanggalBaru]);
+    } else if (info.jenis === 'kpr_angsuran') {
+        const r = await db.query<{ id: string; kpr_id: string }>(
+            'UPDATE kpr_rincian SET tanggal_angsuran = $2 WHERE no_bukti = $1 AND angsuran_ke > 0 RETURNING id, kpr_id',
+            [info.noBukti, i.tanggalBaru],
+        );
+        const row = r.rows[0];
+        if (!row) throw new Error(`Angsuran KPR ${info.noBukti} tidak ditemukan`);
+        sumberId = row.id;
+        await db.query(
+            `UPDATE kpr SET tgl_akhir_bayar = (
+                SELECT MAX(x.tanggal_angsuran) FROM kpr_rincian x WHERE x.kpr_id = $1 AND x.angsuran_ke > 0
+             ) WHERE id = $1`,
+            [row.kpr_id],
+        );
+    } else {
+        const r = await db.query<{ id: string }>('UPDATE kpr SET tgl_pinjaman = $2 WHERE no_pinjaman = $1 RETURNING id', [info.noBukti, i.tanggalBaru]);
+        sumberId = r.rows[0]?.id ?? null;
+        await db.query('UPDATE kpr_rincian SET tanggal_angsuran = $2 WHERE no_bukti = $1 AND angsuran_ke = 0', [info.noBukti, i.tanggalBaru]);
+    }
+
+    const jRes = await db.query(
+        'UPDATE jurnal_umum SET tanggal_jurnalumum = $2, tahun = $3 WHERE nomor_bukti = $1',
+        [info.noBukti, i.tanggalBaru, tahunPrefix],
+    );
+
+    await db.query(
+        `INSERT INTO transaksi_koreksi (jenis, sumber_id, no_bukti, aksi, alasan, no_bukti_pembalik, opr, operator_id, data_lama, data_baru)
+         VALUES ($1, $2, $3, 'ubah_tanggal', $4, NULL, $5, $6, $7, $8)`,
+        [
+            info.jenis,
+            sumberId,
+            info.noBukti,
+            alasan,
+            i.opr,
+            i.operatorId ?? null,
+            JSON.stringify({ tanggal: info.tanggalLama }),
+            JSON.stringify({ tanggal: i.tanggalBaru, jurnal_diubah: jRes.rowCount ?? 0 }),
+        ],
+    );
+
+    return { jenis: info.jenis, noBukti: info.noBukti, tanggalLama: info.tanggalLama, tanggalBaru: i.tanggalBaru };
+}
+
+export interface PratinjauHapusAngsuranTengah {
+    jenis: 'angsuran' | 'kpr_angsuran';
+    noBukti: string;
+    noPinjaman: string;
+    anggota: string;
+    tanggal: string;
+    angsuranKe: number;
+    jmlCicilan: number;
+    adaSetelahnya: number;
+    pokok: string;
+    bunga: string;
+    sisaPokokSekarang: string;
+    sisaPokokSetelah: string;
+}
+
+/** Pratinjau dampak hapus permanen angsuran tertentu (termasuk angsuran tengah yang masih ada cicilan setelahnya). */
+export async function pratinjauHapusAngsuranTengah(db: Pick<Db, 'query'>, noBukti: string): Promise<PratinjauHapusAngsuranTengah> {
+    const no = noBukti.trim();
+    if (!no) throw new Error('Nomor bukti angsuran wajib diisi');
+    const jenis = await sumberBukti(db, no);
+    if (jenis !== 'angsuran' && jenis !== 'kpr_angsuran') {
+        throw new Error(`Bukti ${no} bukan angsuran pinjaman/KPR`);
+    }
+    await cekBelumDikoreksi(db, jenis, no);
+
+    const potongan = (await db.query<{ periode: string }>(
+        'SELECT g.periode FROM potongan_gaji_pinjaman x JOIN potongan_gaji g ON g.id = x.potongan_gaji_id WHERE x.no_bukti = $1 LIMIT 1',
+        [no],
+    )).rows[0];
+    if (potongan) throw new Error(`Bukti ${no} berasal dari Potongan Gaji periode ${potongan.periode}, jadi tidak bisa dihapus di sini`);
+
+    if (jenis === 'angsuran') {
+        const b = (await db.query<{
+            id: string; pinjaman_tunai_id: string; angsuran_ke: number; tanggal: string; debit_pokok: string; debit_bunga: string;
+            no_pinjaman: string; jml_cicilan: number; nama: string; sisa_pokok: string;
+        }>(
+            `SELECT r.id, r.pinjaman_tunai_id, r.angsuran_ke, r.tanggal_angsuran::text AS tanggal, r.debit_pokok, r.debit_bunga,
+                    p.no_pinjaman, p.jml_cicilan, a.nama,
+                    (SELECT COALESCE(SUM(x.kredit_pokok - x.debit_pokok), 0) FROM pinjaman_tunai_rincian x WHERE x.pinjaman_tunai_id = p.id) AS sisa_pokok
+               FROM pinjaman_tunai_rincian r
+               JOIN pinjaman_tunai p ON p.id = r.pinjaman_tunai_id
+               JOIN anggota a ON a.id = p.anggota_id
+              WHERE r.no_bukti = $1 AND r.angsuran_ke > 0`,
+            [no],
+        )).rows[0];
+        if (!b) throw new Error(`Angsuran ${no} tidak ditemukan`);
+        await cekTidakDitutup(db, b.pinjaman_tunai_id);
+        await wajibTahunTerbuka(db, b.tanggal, no);
+        const adaSetelahnya = Math.max(0, Number(b.jml_cicilan) - Number(b.angsuran_ke));
+        const sisaSekarang = toUnits(b.sisa_pokok);
+        const pokok = toUnits(b.debit_pokok);
+        return {
+            jenis: 'angsuran',
+            noBukti: no,
+            noPinjaman: b.no_pinjaman,
+            anggota: b.nama,
+            tanggal: b.tanggal.slice(0, 10),
+            angsuranKe: Number(b.angsuran_ke),
+            jmlCicilan: Number(b.jml_cicilan),
+            adaSetelahnya,
+            pokok: fromUnits(pokok),
+            bunga: fromUnits(toUnits(b.debit_bunga)),
+            sisaPokokSekarang: fromUnits(sisaSekarang),
+            sisaPokokSetelah: fromUnits(sisaSekarang + pokok),
+        };
+    }
+
+    const k = (await db.query<{
+        id: string; kpr_id: string; angsuran_ke: number; tanggal: string; debit_pokok: string; debit_bunga: string;
+        no_pinjaman: string; jml_cicilan: number; nama: string; sisa_pokok: string;
+    }>(
+        `SELECT r.id, r.kpr_id, r.angsuran_ke, r.tanggal_angsuran::text AS tanggal, r.debit_pokok, r.debit_bunga,
+                k.no_pinjaman, k.jml_cicilan, a.nama,
+                (k.rp_pinjaman_pokok - (SELECT COALESCE(SUM(x.debit_pokok), 0) FROM kpr_rincian x WHERE x.kpr_id = k.id)) AS sisa_pokok
+           FROM kpr_rincian r
+           JOIN kpr k ON k.id = r.kpr_id
+           JOIN anggota a ON a.id = k.anggota_id
+          WHERE r.no_bukti = $1 AND r.angsuran_ke > 0`,
+        [no],
+    )).rows[0];
+    if (!k) throw new Error(`Angsuran KPR ${no} tidak ditemukan`);
+    await wajibTahunTerbuka(db, k.tanggal, no);
+    const adaSetelahnya = Math.max(0, Number(k.jml_cicilan) - Number(k.angsuran_ke));
+    const sisaSekarang = toUnits(k.sisa_pokok);
+    const pokok = toUnits(k.debit_pokok);
+    return {
+        jenis: 'kpr_angsuran',
+        noBukti: no,
+        noPinjaman: k.no_pinjaman,
+        anggota: k.nama,
+        tanggal: k.tanggal.slice(0, 10),
+        angsuranKe: Number(k.angsuran_ke),
+        jmlCicilan: Number(k.jml_cicilan),
+        adaSetelahnya,
+        pokok: fromUnits(pokok),
+        bunga: fromUnits(toUnits(k.debit_bunga)),
+        sisaPokokSekarang: fromUnits(sisaSekarang),
+        sisaPokokSetelah: fromUnits(sisaSekarang + pokok),
+    };
+}
+
+/**
+ * Hapus permanen angsuran tertentu (termasuk jika sudah ada cicilan setelahnya) pada tahun buku terbuka,
+ * lalu geser nomor urut angsuran_ke setelahnya dan hitung ulang jml_cicilan + tgl_akhir_bayar.
+ */
+export async function hapusAngsuranTengah(
+    db: Db,
+    i: { noBukti: string; alasan: string; opr: string; operatorId?: number },
+): Promise<PratinjauHapusAngsuranTengah> {
+    const alasan = bersihkanAlasan(i.alasan);
+    const info = await pratinjauHapusAngsuranTengah(db, i.noBukti);
+
+    if (info.jenis === 'angsuran') {
+        const b = (await db.query(
+            `SELECT r.*, p.jml_cicilan, p.lama_angsuran, p.tgl_akhir_bayar, p.no_pinjaman AS nomor_pinjaman
+               FROM pinjaman_tunai_rincian r JOIN pinjaman_tunai p ON p.id = r.pinjaman_tunai_id
+              WHERE r.no_bukti = $1 AND r.angsuran_ke > 0 FOR UPDATE OF r, p`,
+            [info.noBukti],
+        )).rows[0];
+        if (!b) throw new Error(`Angsuran ${info.noBukti} tidak ditemukan`);
+        const jurnal = (await db.query('SELECT * FROM jurnal_umum WHERE nomor_bukti = $1 ORDER BY urutan', [info.noBukti])).rows;
+        await catatHapus(db, 'angsuran', b.id, { noBukti: info.noBukti, tanggal: info.tanggal, alasan, opr: i.opr, operatorId: i.operatorId }, alasan, { ...b, jurnal });
+        await db.query('DELETE FROM jurnal_umum WHERE nomor_bukti = $1', [info.noBukti]);
+        await db.query('DELETE FROM pinjaman_tunai_rincian WHERE id = $1', [b.id]);
+        await db.query(
+            `UPDATE pinjaman_tunai_rincian SET angsuran_ke = angsuran_ke - 1
+              WHERE pinjaman_tunai_id = $1 AND angsuran_ke > $2`,
+            [b.pinjaman_tunai_id, b.angsuran_ke],
+        );
+        // Selaraskan tagih dari baris rincian terbaru untuk cicilan >= angsuran_ke yang dihapus.
+        await db.query(
+            `UPDATE pinjaman_tunai_rincian_tagih t
+                SET no_bukti = COALESCE(r.no_bukti, ''),
+                    tgl_bayar = r.tanggal_angsuran,
+                    bayar_pokok = COALESCE(r.debit_pokok, 0),
+                    bayar_bunga = COALESCE(r.debit_bunga, 0)
+               FROM (
+                   SELECT t2.id AS tagih_id, r2.no_bukti, r2.tanggal_angsuran, r2.debit_pokok, r2.debit_bunga
+                     FROM pinjaman_tunai_rincian_tagih t2
+                     LEFT JOIN pinjaman_tunai_rincian r2
+                       ON r2.pinjaman_tunai_id = t2.pinjaman_tunai_id AND r2.angsuran_ke = t2.angsuran_ke AND r2.angsuran_ke > 0
+                    WHERE t2.pinjaman_tunai_id = $1 AND t2.angsuran_ke >= $2
+               ) r
+              WHERE t.id = r.tagih_id`,
+            [b.pinjaman_tunai_id, b.angsuran_ke],
+        );
+        await db.query(
+            `UPDATE pinjaman_tunai
+                SET jml_cicilan = (SELECT COUNT(*)::int FROM pinjaman_tunai_rincian x WHERE x.pinjaman_tunai_id = $1 AND x.angsuran_ke > 0),
+                    sisa_cicilan = GREATEST(0, lama_angsuran - (SELECT COUNT(*)::int FROM pinjaman_tunai_rincian x WHERE x.pinjaman_tunai_id = $1 AND x.angsuran_ke > 0)),
+                    tgl_akhir_bayar = (SELECT MAX(x.tanggal_angsuran) FROM pinjaman_tunai_rincian x WHERE x.pinjaman_tunai_id = $1 AND x.angsuran_ke > 0)
+              WHERE id = $1`,
+            [b.pinjaman_tunai_id],
+        );
+        return info;
+    }
+
+    const k = (await db.query(
+        `SELECT r.*, k.jml_cicilan, k.no_pinjaman AS nomor_kpr
+           FROM kpr_rincian r JOIN kpr k ON k.id = r.kpr_id
+          WHERE r.no_bukti = $1 AND r.angsuran_ke > 0 FOR UPDATE OF r, k`,
+        [info.noBukti],
+    )).rows[0];
+    if (!k) throw new Error(`Angsuran KPR ${info.noBukti} tidak ditemukan`);
+    const jurnal = (await db.query('SELECT * FROM jurnal_umum WHERE nomor_bukti = $1 ORDER BY urutan', [info.noBukti])).rows;
+    await catatHapus(db, 'kpr_angsuran', k.id, { noBukti: info.noBukti, tanggal: info.tanggal, alasan, opr: i.opr, operatorId: i.operatorId }, alasan, { ...k, jurnal });
+    await db.query('DELETE FROM jurnal_umum WHERE nomor_bukti = $1', [info.noBukti]);
+    await db.query('DELETE FROM kpr_rincian WHERE id = $1', [k.id]);
+    await db.query(
+        `UPDATE kpr_rincian SET angsuran_ke = angsuran_ke - 1
+          WHERE kpr_id = $1 AND angsuran_ke > $2`,
+        [k.kpr_id, k.angsuran_ke],
+    );
+    await db.query(
+        `UPDATE kpr
+            SET jml_cicilan = (SELECT COUNT(*)::int FROM kpr_rincian x WHERE x.kpr_id = $1 AND x.angsuran_ke > 0),
+                tgl_akhir_bayar = (SELECT MAX(x.tanggal_angsuran) FROM kpr_rincian x WHERE x.kpr_id = $1 AND x.angsuran_ke > 0)
+          WHERE id = $1`,
+        [k.kpr_id],
+    );
+    return info;
+}

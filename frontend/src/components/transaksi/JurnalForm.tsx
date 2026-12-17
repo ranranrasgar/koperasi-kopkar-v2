@@ -128,6 +128,13 @@ function JurnalForm({ akun, hariIni, selesai, awal, penyesuaian = false }: { aku
                 </div>
 
                 <HasilTransaksi hasil={hasil} />
+                {awal?.nilaiAsal && Math.round(Number(awal.nilaiAsal) * 100) !== totalD && totalD > 0 && (
+                    <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                        <b>Peringatan selisih dengan transaksi asal:</b> Nilai transaksi {awal.nomorBukti} di kartu simpanan/pinjaman adalah{" "}
+                        <b>{formatRupiah(Number(awal.nilaiAsal))}</b>, sedangkan total jurnal Anda <b>{formatRupiah(totalD / 100)}</b>.{" "}
+                        Jika tetap disimpan berbeda, Audit Data akan mencatatnya sebagai selisih.
+                    </div>
+                )}
                 <div className="flex justify-end">
                     <SubmitButton pending={pending} disabled={!seimbang}>{awal ? "Simpan Perubahan" : "Simpan Jurnal"}</SubmitButton>
                 </div>

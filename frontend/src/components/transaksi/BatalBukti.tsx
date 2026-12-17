@@ -2,10 +2,11 @@
 
 import { useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Loader2, Trash2, Undo2 } from "lucide-react"
-import { batalBuktiAction, batalPinjamanAction, cekBatalLintasBulanAction, hapusPasanganBatalAction, hapusSemuaPasanganBatalAction } from "@/app/actions/transaksi"
+import { Loader2, Trash2, Undo2, CalendarClock } from "lucide-react"
+import { batalBuktiAction, batalPinjamanAction, cekBatalLintasBulanAction, hapusAngsuranTengahAction, hapusPasanganBatalAction, hapusSemuaPasanganBatalAction, pratinjauHapusAngsuranTengahAction, pratinjauUbahTanggalAction, ubahTanggalBuktiAction } from "@/app/actions/transaksi"
+import type { PratinjauHapusAngsuranTengah, PratinjauUbahTanggal } from "@kopkar/backend/src/posting/koreksi.ts"
 import { ModalForm } from "@/components/ui/Modal"
-import { formatTanggal } from "@/lib/format"
+import { formatRupiah, formatTanggal } from "@/lib/format"
 import { beriTahu, tanyaYa } from "@/components/ui/Tanya"
 
 /**
@@ -147,5 +148,140 @@ export function TombolBersihkanSemuaBatal({ jumlah }: { jumlah: number }) {
             {sibuk ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
             Hapus Permanen Semua ({jumlah})
         </button>
+    )
+}
+
+/**
+ * Alat koreksi lanjutan khusus superadmin di Audit Data:
+ * 1) Ubah tanggal transaksi & jurnal sekaligus (tahun buku terbuka).
+ * 2) Hapus permanen angsuran tertentu meski sudah ada cicilan setelahnya, dengan preview dampak saldo.
+ */
+export function KoreksiLanjutanSuperadmin() {
+    const router = useRouter()
+    const [sibuk, mulai] = useTransition()
+
+    // State Ubah Tanggal
+    const [noTgl, setNoTgl] = useState("")
+    const [infoTgl, setInfoTgl] = useState<PratinjauUbahTanggal | null>(null)
+    const [tglBaru, setTglBaru] = useState("")
+    const [alasanTgl, setAlasanTgl] = useState("")
+    const [galatTgl, setGalatTgl] = useState<string | null>(null)
+
+    // State Hapus Angsuran Tengah
+    const [noAngs, setNoAngs] = useState("")
+    const [infoAngs, setInfoAngs] = useState<PratinjauHapusAngsuranTengah | null>(null)
+    const [alasanAngs, setAlasanAngs] = useState("")
+    const [galatAngs, setGalatAngs] = useState<string | null>(null)
+
+    const cekTgl = () => {
+        setGalatTgl(null)
+        setInfoTgl(null)
+        mulai(async () => {
+            const r = await pratinjauUbahTanggalAction(noTgl)
+            if ("error" in r) return setGalatTgl(r.error)
+            setInfoTgl(r)
+            setTglBaru(r.tanggalLama)
+        })
+    }
+
+    const simpanTgl = async () => {
+        if (!infoTgl) return
+        if (!(await tanyaYa(`Ubah tanggal ${infoTgl.noBukti} dari ${formatTanggal(infoTgl.tanggalLama)} menjadi ${formatTanggal(tglBaru)} di transaksi asal dan Jurnal Umum?`))) return
+        mulai(async () => {
+            const h = await ubahTanggalBuktiAction(infoTgl.noBukti, tglBaru, alasanTgl)
+            if (!h) return
+            void beriTahu(h.ok ? h.pesan : h.error, { ok: !!h.ok })
+            if (h.ok) {
+                setNoTgl(""); setInfoTgl(null); setTglBaru(""); setAlasanTgl("")
+                router.refresh()
+            }
+        })
+    }
+
+    const cekAngs = () => {
+        setGalatAngs(null)
+        setInfoAngs(null)
+        mulai(async () => {
+            const r = await pratinjauHapusAngsuranTengahAction(noAngs)
+            if ("error" in r) return setGalatAngs(r.error)
+            setInfoAngs(r)
+        })
+    }
+
+    const hapusAngs = async () => {
+        if (!infoAngs) return
+        const lunas = Number(infoAngs.sisaPokokSekarang) <= 0
+        const konf = lunas
+            ? `PERHATIAN: Pinjaman ${infoAngs.noPinjaman} saat ini sudah Rp 0 (Lunas). Jika ${infoAngs.noBukti} dihapus, sisa pokok menjadi ${formatRupiah(Number(infoAngs.sisaPokokSetelah))} dan statusnya kembali Aktif. Lanjutkan hapus permanen?`
+            : `Hapus permanen angsuran ${infoAngs.noBukti} (ke-${infoAngs.angsuranKe} pada ${infoAngs.noPinjaman})? Sisa pokok akan berubah dari ${formatRupiah(Number(infoAngs.sisaPokokSekarang))} menjadi ${formatRupiah(Number(infoAngs.sisaPokokSetelah))}.`
+        if (!(await tanyaYa(konf))) return
+        mulai(async () => {
+            const h = await hapusAngsuranTengahAction(infoAngs.noBukti, alasanAngs)
+            if (!h) return
+            void beriTahu(h.ok ? h.pesan : h.error, { ok: !!h.ok })
+            if (h.ok) {
+                setNoAngs(""); setInfoAngs(null); setAlasanAngs("")
+                router.refresh()
+            }
+        })
+    }
+
+    return (
+        <div className="grid gap-4 md:grid-cols-2 print:hidden">
+            <section className="rounded-md border p-3 text-sm space-y-2.5">
+                <h2 className="flex items-center gap-1.5 font-semibold"><CalendarClock className="h-4 w-4 text-primary" /> Ubah Tanggal Transaksi (Sinkron)</h2>
+                <p className="text-xs text-muted-foreground">Mengubah tanggal transaksi dan jurnalnya sekaligus (khusus superadmin, tahun buku terbuka).</p>
+                <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (noTgl.trim()) cekTgl() }}>
+                    <input value={noTgl} onChange={(e) => setNoTgl(e.target.value)} placeholder="No. bukti (mis. ANGS-CR-...)" className="h-9 flex-1 rounded-md border bg-background px-3 font-mono text-xs" />
+                    <button type="submit" disabled={!noTgl.trim() || sibuk} className="h-9 rounded-md border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50">Cek</button>
+                </form>
+                {galatTgl && <p role="alert" className="text-xs text-red-600">{galatTgl}</p>}
+                {infoTgl && (
+                    <div className="space-y-2 rounded-md border bg-muted/30 p-2.5 text-xs">
+                        <div><b>{infoTgl.noBukti}</b> — {infoTgl.keterangan}</div>
+                        <div>Tanggal saat ini: <b>{formatTanggal(infoTgl.tanggalLama)}</b></div>
+                        <label className="block"><span className="mb-1 block font-semibold text-muted-foreground">Tanggal baru</span>
+                            <input type="date" value={tglBaru} onChange={(e) => setTglBaru(e.target.value)} className="h-8 w-full rounded-md border bg-background px-2" /></label>
+                        <label className="block"><span className="mb-1 block font-semibold text-muted-foreground">Alasan (min. 10 karakter)</span>
+                            <input value={alasanTgl} onChange={(e) => setAlasanTgl(e.target.value)} maxLength={255} className="h-8 w-full rounded-md border bg-background px-2" /></label>
+                        <div className="flex justify-end">
+                            <button type="button" onClick={simpanTgl} disabled={sibuk || !tglBaru || tglBaru === infoTgl.tanggalLama || alasanTgl.trim().length < 10}
+                                className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 font-semibold text-primary-foreground disabled:opacity-50">
+                                {sibuk && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Simpan Tanggal Baru
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </section>
+
+            <section className="rounded-md border p-3 text-sm space-y-2.5">
+                <h2 className="flex items-center gap-1.5 font-semibold text-red-700 dark:text-red-400"><Trash2 className="h-4 w-4" /> Hapus Angsuran Tengah (Otomatis Urutkan Cicilan)</h2>
+                <p className="text-xs text-muted-foreground">Untuk menghapus angsuran dobel meski sudah ada cicilan sesudahnya (bukan potongan gaji).</p>
+                <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (noAngs.trim()) cekAngs() }}>
+                    <input value={noAngs} onChange={(e) => setNoAngs(e.target.value)} placeholder="No. bukti angsuran (ANGS-...)" className="h-9 flex-1 rounded-md border bg-background px-3 font-mono text-xs" />
+                    <button type="submit" disabled={!noAngs.trim() || sibuk} className="h-9 rounded-md border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50">Cek Dampak</button>
+                </form>
+                {galatAngs && <p role="alert" className="text-xs text-red-600">{galatAngs}</p>}
+                {infoAngs && (
+                    <div className="space-y-2 rounded-md border bg-muted/30 p-2.5 text-xs">
+                        <div><b>{infoAngs.noBukti}</b> — {infoAngs.noPinjaman} a/n <b>{infoAngs.anggota}</b></div>
+                        <div>Tanggal {formatTanggal(infoAngs.tanggal)} · Angsuran ke-<b>{infoAngs.angsuranKe}</b> dari <b>{infoAngs.jmlCicilan}</b> ({infoAngs.adaSetelahnya} cicilan sesudahnya akan digeser urutannya)</div>
+                        <div>Pokok: <b>{formatRupiah(Number(infoAngs.pokok))}</b> · Jasa: <b>{formatRupiah(Number(infoAngs.bunga))}</b></div>
+                        <div className={`rounded border p-2 ${Number(infoAngs.sisaPokokSekarang) <= 0 ? "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200"}`}>
+                            Dampak sisa pokok: <b>{formatRupiah(Number(infoAngs.sisaPokokSekarang))}</b> → <b>{formatRupiah(Number(infoAngs.sisaPokokSetelah))}</b>
+                            {Number(infoAngs.sisaPokokSekarang) <= 0 && " (Pinjaman tadinya Lunas/Rp 0 akan kembali punya sisa saldo; jika seharusnya Lunas, wajib entri ulang pelunasannya)."}
+                        </div>
+                        <label className="block"><span className="mb-1 block font-semibold text-muted-foreground">Alasan (min. 10 karakter)</span>
+                            <input value={alasanAngs} onChange={(e) => setAlasanAngs(e.target.value)} maxLength={255} className="h-8 w-full rounded-md border bg-background px-2" /></label>
+                        <div className="flex justify-end">
+                            <button type="button" onClick={hapusAngs} disabled={sibuk || alasanAngs.trim().length < 10}
+                                className="inline-flex h-8 items-center gap-1 rounded-md bg-red-600 px-3 font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+                                {sibuk && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Hapus Permanen Angsuran
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </section>
+        </div>
     )
 }
