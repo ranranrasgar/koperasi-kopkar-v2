@@ -77,8 +77,14 @@ export function sqlHistoryPinjaman(f: FilterHistoryPinjaman) {
     }
     const lain = syarat.map((s) => ` AND ${s}`).join("")
     const filterJenis = f.jenisTrx ? `WHERE h.jenis_trx = ${p(f.jenisTrx)}` : ""
+    const cteBatal = `WITH batal_bukti AS MATERIALIZED (
+        SELECT no_bukti AS bukti FROM transaksi_koreksi WHERE aksi = 'batal'
+        UNION
+        SELECT no_bukti_pembalik FROM transaksi_koreksi WHERE aksi = 'batal' AND no_bukti_pembalik IS NOT NULL
+    )`
 
     const base = `
+        ${cteBatal}
         SELECT * FROM (
             SELECT 'tunai-' || r.id AS id_baris, 'tunai' AS sumber, r.id, p.id AS pinjaman_id, r.urut,
                    r.no_bukti, r.tanggal_angsuran, p.no_pinjaman, a.kode_agt, a.nik, a.nama,
@@ -87,10 +93,7 @@ export function sqlHistoryPinjaman(f: FilterHistoryPinjaman) {
                    CASE WHEN r.angsuran_ke = 0 AND r.kredit_bunga > 0 THEN r.kredit_bunga ELSE r.debit_bunga END AS jasa,
                    CASE WHEN r.angsuran_ke = 0 AND r.kredit_pokok > 0 THEN r.kredit_pokok
                         ELSE ABS(r.debit_pokok) + ABS(r.debit_bunga) + ABS(r.rp_adm) + ABS(r.rp_provisi) END AS total,
-                   CASE WHEN r.no_bukti LIKE 'BTL%' OR EXISTS (
-                            SELECT 1 FROM transaksi_koreksi k
-                             WHERE k.jenis IN ('pencairan', 'angsuran') AND k.aksi = 'batal' AND r.no_bukti IN (k.no_bukti, k.no_bukti_pembalik)
-                        ) THEN 'batal'
+                   CASE WHEN r.no_bukti LIKE 'BTL%' OR bt.bukti IS NOT NULL THEN 'batal'
                         WHEN r.angsuran_ke = 0 AND r.kredit_pokok > 0 THEN 'pencairan'
                         ELSE 'angsuran' END AS jenis_trx,
                    CASE WHEN r.sumber_proses LIKE 'sistem_%' THEN 'S' ELSE 'M' END AS asal_ms,
@@ -99,6 +102,7 @@ export function sqlHistoryPinjaman(f: FilterHistoryPinjaman) {
               JOIN pinjaman_tunai p ON p.id = r.pinjaman_tunai_id
               JOIN anggota a ON a.id = p.anggota_id
               JOIN jenis_kredit jk ON jk.id = p.jenis_kredit_id
+              LEFT JOIN batal_bukti bt ON bt.bukti = r.no_bukti
              WHERE jk.group_pinjaman = ANY(${grup}::text[])
                AND (r.kredit_pokok <> 0 OR r.debit_pokok <> 0 OR r.debit_bunga <> 0 OR r.rp_adm <> 0 OR r.rp_provisi <> 0)${lain} ${cari.replace("{no}", "p.no_pinjaman")}
             UNION ALL
@@ -109,15 +113,13 @@ export function sqlHistoryPinjaman(f: FilterHistoryPinjaman) {
                    CASE WHEN r.angsuran_ke = 0 AND r.kredit_bunga > 0 THEN r.kredit_bunga ELSE r.debit_bunga END AS jasa,
                    CASE WHEN r.angsuran_ke = 0 AND r.kredit_pokok > 0 THEN r.kredit_pokok
                         ELSE ABS(r.debit_pokok) + ABS(r.debit_bunga) END AS total,
-                   CASE WHEN r.no_bukti LIKE 'BTL%' OR EXISTS (
-                            SELECT 1 FROM transaksi_koreksi k
-                             WHERE k.jenis IN ('kpr_pencairan', 'kpr_angsuran') AND k.aksi = 'batal' AND r.no_bukti IN (k.no_bukti, k.no_bukti_pembalik)
-                        ) THEN 'batal'
+                   CASE WHEN r.no_bukti LIKE 'BTL%' OR bt.bukti IS NOT NULL THEN 'batal'
                         WHEN r.angsuran_ke = 0 AND r.kredit_pokok > 0 THEN 'pencairan'
                         ELSE 'angsuran' END AS jenis_trx,
                    CASE WHEN r.sumber_proses LIKE 'sistem_%' THEN 'S' ELSE 'M' END AS asal_ms,
                    r.deskripsi, NULL::text AS opr
               FROM kpr_rincian r
+              LEFT JOIN batal_bukti bt ON bt.bukti = r.no_bukti
               JOIN kpr x ON x.id = r.kpr_id
               JOIN anggota a ON a.id = x.anggota_id
               LEFT JOIN jenis_kredit jk ON jk.id = x.jenis_kredit_id
